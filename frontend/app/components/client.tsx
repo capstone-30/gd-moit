@@ -12,6 +12,7 @@ export type Meeting=MeetingSummary&{termId:string,term:Config['term'],hostId:str
 export type Comment={id:string,memberNo:number,body:string,createdAt:string,isMine:boolean};
 export type Availability={registered:boolean;slots:number[]};
 import {api,RequestError,cursorQuery} from './api';
+import {ConfirmDialog} from './popup';
 export {api,RequestError,cursorQuery} from './api';
 export async function loadAccountContext(signal:AbortSignal) {
   const [config,account]=await Promise.all([api<Config>('configuration',{signal}),api<Me>('me',{signal})]);
@@ -66,8 +67,8 @@ export function Feedback({error}:{error?:Error}) {
   return error?<div ref={feedback} tabIndex={-1} role="alert" className="feedback error-message">{error.message}{error instanceof RequestError && error.status===401 && error.code==='UNAUTHENTICATED' && <> <a href="/login">로그인하기</a></>}</div>:null;}
 export function Loading(){return <div className="loading-state" role="status"><p>잠시만 기다려주세요</p><div className="skeleton skeleton-title" aria-hidden="true"/><div className="skeleton" aria-hidden="true"/></div>;}
 export function Retry({error,reload}:{error?:Error,reload:()=>void}){return <><Feedback error={error}/>{error&&<button type="button" className="button" onClick={reload}>다시 불러오기</button>}</>;}
-export function LoadFeedback({state,hasData=Boolean(state.data)}:{state:{data?:unknown;error?:Error;loading:boolean;reload:()=>void};hasData?:boolean}) {
-  return <><Retry error={state.error} reload={state.reload}/>{state.loading&&!hasData&&<Loading/>}</>;
+export function LoadFeedback({state,hasData=Boolean(state.data),recovery}:{state:{data?:unknown;error?:Error;loading:boolean;reload:()=>void};hasData?:boolean;recovery?:{href:string;label:string}}) {
+  return <><Retry error={state.error} reload={state.reload}/>{recovery&&state.error instanceof RequestError&&[403,404].includes(state.error.status)&&<a className="button" href={recovery.href}>{recovery.label}</a>}{state.loading&&!hasData&&<Loading/>}</>;
 }
 export function usePages() {
   const [pages,setPages]=useState<(string|null)[]>([null]);
@@ -79,14 +80,29 @@ export function usePaginatedData<T>(path:string,revision=0) {
   const state=useApiData<T[]>(`${path}${path.includes('?')?'&':'?'}${cursorQuery(pagination.cursor)}`,revision);
   return {...state,...pagination};
 }
+// 페이지를 넘기면 누른 버튼이 사라지거나 바뀌므로, 목록 바로 위 제목으로 포커스와 스크롤을 옮긴다.
+// 목록 항목(카드·글) 안의 제목은 건너뛰고, 팝업 안에서는 그 팝업의 제목만 찾는다.
+export function listHeading(button:HTMLElement) {
+  const scope=button.closest('dialog')??document;
+  return [...scope.querySelectorAll<HTMLElement>('h1,h2,h3')]
+    .filter(heading=>!heading.closest('li,article')&&(scope!==document||!heading.closest('dialog'))&&Boolean(heading.compareDocumentPosition(button)&Node.DOCUMENT_POSITION_FOLLOWING))
+    .at(-1);
+}
+function moveToList(button?:HTMLElement) {
+  if(!button)return;
+  const heading=listHeading(button);
+  if(!heading)return;
+  if(!heading.hasAttribute('tabindex'))heading.setAttribute('tabindex','-1');
+  heading.focus({preventScroll:true});heading.scrollIntoView({block:'start'});
+}
 export function PageButtons({pages,setPages,nextCursor,labels=['이전','다음']}:{pages:(string|null)[];setPages:Dispatch<SetStateAction<(string|null)[]>>;nextCursor?:string|null;labels?:[string,string]}) {
   return <>
-    {pages.length>1&&<button type="button" className="button" onClick={()=>setPages(p=>p.slice(0,-1))}>{labels[0]}</button>}
-    {nextCursor&&<button type="button" className="button" onClick={()=>setPages(p=>[...p,nextCursor])}>{labels[1]}</button>}
+    {pages.length>1&&<button type="button" className="button" onClick={event=>{moveToList(event?.currentTarget);setPages(p=>p.slice(0,-1));}}>{labels[0]}</button>}
+    {nextCursor&&<button type="button" className="button" onClick={event=>{moveToList(event?.currentTarget);setPages(p=>[...p,nextCursor]);}}>{labels[1]}</button>}
   </>;
 }
 export const FormChange=createContext(()=>{});
-export function Form({children,submit,label='저장',successMessage='완료했습니다.',danger=false,dirtyGuard=false,disabled=false,onConflict,onBusy,dirty:controlledDirty,onDirtyChange,submitContent}:{children:ReactNode,submit:(form:FormData)=>Promise<unknown>,submitContent?:ReactNode,label?:string,successMessage?:string,danger?:boolean,dirtyGuard?:boolean,disabled?:boolean,onConflict?:()=>void,onBusy?:(busy:boolean)=>void,dirty?:boolean,onDirtyChange?:(dirty:boolean)=>void}) {
+export function Form({children,submit,label='저장',successMessage='완료했습니다.',danger=false,dirtyGuard=false,disabled=false,onConflict,onBusy,dirty:controlledDirty,onDirtyChange,submitContent,confirmation}:{confirmation?:{title:string;message:string;confirmLabel:string}|null,children:ReactNode,submit:(form:FormData)=>Promise<unknown>,submitContent?:ReactNode,label?:string,successMessage?:string,danger?:boolean,dirtyGuard?:boolean,disabled?:boolean,onConflict?:()=>void,onBusy?:(busy:boolean)=>void,dirty?:boolean,onDirtyChange?:(dirty:boolean)=>void}) {
   const [status,setStatus]=useState<'idle'|'submitting'|'success'|Error>('idle');
   const busy=status==='submitting',error=status instanceof Error?status:undefined;
   const [localDirty,setLocalDirty]=useState(false);
@@ -106,10 +122,26 @@ export function Form({children,submit,label='저장',successMessage='완료했�
     return()=>window.removeEventListener('beforeunload',guard);
   },[dirtyGuard,dirty]);
 
+  const [pending,setPending]=useState<FormData>();
+  // 제출 중에는 fieldset이 비활성이라 누른 버튼의 포커스가 사라진다. 처리가 끝나면 포커스를 잃은 경우에만 그 버튼으로 되돌린다.
+  const restoreFocus=useRef<HTMLElement|null>(null);
+  useEffect(()=>{
+    const target=restoreFocus.current;
+    if(busy||!target)return;
+    restoreFocus.current=null;
+    if(target.isConnected&&(!document.activeElement||document.activeElement===document.body))target.focus();
+  },[busy]);
   async function send(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if(busy) return;
+    const submitter=(event.nativeEvent as SubmitEvent).submitter;
+    restoreFocus.current=submitter instanceof HTMLElement?submitter:document.activeElement instanceof HTMLElement?document.activeElement:null;
     const form=new FormData(event.currentTarget);
+    if(confirmation){setPending(form);return;}
+    await perform(form);
+  }
+  async function perform(form:FormData) {
+    setPending(undefined);
     setStatus('submitting');
     onBusy?.(true);
     try {
@@ -127,7 +159,7 @@ export function Form({children,submit,label='저장',successMessage='완료했�
 
   function changed(){setDirty(true);setStatus(value=>value==='success'?'idle':value);}
   const submitButton=<button className={`button ${danger?'danger':'primary'}`} type="submit">{busy?'처리 중…':label}</button>;
-  return <form className="stack" aria-busy={busy} onSubmit={send} onChange={changed}>
+  return <><form className="stack" aria-busy={busy} onSubmit={send} onChange={changed}>
     <fieldset disabled={busy||disabled} className="stack">
       <FormChange value={changed}>{children}</FormChange>
       {dirtyGuard&&dirty&&<p className="unsaved-hint" role="status">변경한 내용이 있습니다. 저장해 반영해주세요.</p>}
@@ -135,7 +167,7 @@ export function Form({children,submit,label='저장',successMessage='완료했�
     </fieldset>
     <Feedback error={error}/>
     <p className="feedback success-message" role="status">{status==='success'?successMessage:busy?'처리 중입니다.':''}</p>
-  </form>;
+  </form>{confirmation&&<ConfirmDialog open={!!pending} {...confirmation} cancelLabel="계속 수정" onCancel={()=>setPending(undefined)} onConfirm={()=>{if(pending&&!busy)void perform(pending);}}/>}</>;
 }
 export const weekdays=['','월','화','수','목','금','토','일'];
 export function slotLabel(slot:number){return `${weekdays[Math.floor(slot/100)]}요일 ${slot%100}교시`;}
@@ -170,4 +202,6 @@ export function Slots({slots,selected:current,onSelectedChange:updateSelected,re
   </>}</fieldset>;
 }
 export function ProfileText({profile}:{profile:Profile}){return <span className="muted">{[profile.department,profile.entryYear?`${profile.entryYear}학번`:null,...profile.interests].filter(Boolean).join(' · ')||'선택 프로필 없음'}</span>;}
+// 가능 시간을 등록하지 않으면 시간 겹침·교집합 계산에 내 시간이 빠지므로 모임 탐색·참여 전에 등록을 안내한다.
+export function AvailabilityReminder({children}:{children:ReactNode}){return <aside className="institution-notice availability-reminder" aria-label="가능 시간 등록 안내"><strong>아직 가능 시간을 등록하지 않았어요</strong><p>{children} <a className="text-link" href="/profile#availability">가능 시간 등록</a></p></aside>;}
 export function Heading({title,description,children}:{title:string,description?:string,children?:ReactNode}){return <div className="page-heading"><div><h1>{title}</h1>{description&&<p className="lede">{description}</p>}</div>{children}</div>;}
