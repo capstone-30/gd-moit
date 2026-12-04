@@ -61,9 +61,9 @@ WATCHPACK_POLLING=true npm run dev -- --hostname 127.0.0.1 --webpack
 
 기본 경로는 `/api/v1`([REST API 계약](docs/03-tech/01-architecture.md#rest-api-계약) · [HTTP 어댑터](backend/adapters/http/api.ts) · [Scalar 문서](http://localhost:3000/docs))이다.
 
-- 변경 요청에 `Origin: APP_ORIGIN`·쿠키·`X-CSRF-Token`(`GET /auth/csrf`에서 발급, 로그인 후 재발급)을 전달한다.
-- 조율 요청은 상세 ETag를 `If-Match`로 전달하며 공개 설정은 `GET /configuration`에서 조회한다.
-- 수동 호출은 [`backend/bruno`](backend/bruno)와 [Bruno 사용 안내](backend/bruno/README.md)를 따른다.
+- 같은 주소의 앱에서 로그인한 브라우저로 `/docs`를 열고 **Test Request**에서 호출한다. 본문 예시에 들어 있는 ID·날짜·이메일은 테스트 데이터의 값으로 바꾼다. 공개 설정과 학기·장소 ID는 `GET /configuration`에서 조회한다.
+- 변경 요청 전 `GET /auth/csrf`가 반환한 `csrfToken`을 `X-CSRF-Token` 헤더에 넣는다. 로그인하거나 계정을 전환한 뒤에는 토큰을 다시 조회한다.
+- 일반 모임 조율은 상세 응답의 `Meeting-Version` 헤더를, 주관 모임 일정 변경은 상세 JSON의 `data.etag`를 `If-Match` 헤더에 넣는다.
 
 ## 테스트
 

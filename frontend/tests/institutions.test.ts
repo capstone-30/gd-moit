@@ -57,8 +57,8 @@ test('템플릿 기본 서류와 현재 요구에 따른 완료 상태를 구분
   const requirements={activity:false,expenses:true};
   const html=renderToStaticMarkup(createElement(DocumentRequirementsSummary,{requirements}));
   assert.match(html,/활동비 사용 내역서/);assert.doesNotMatch(html,/활동 보고서/);
-  const props={id:'m',title:'활동',requirements,reload:()=>{}};
-  const staff=renderToStaticMarkup(createElement(Notices,{...props,institution:true}));
+  const props={id:'m',read:{href:'/api/v1/hosted-meetings/m/notices',method:'GET'} as const,reload:()=>{}};
+  const staff=renderToStaticMarkup(createElement(Notices,{...props,institution:true,publish:{href:props.read.href,method:'POST'}}));
   const student=renderToStaticMarkup(createElement(Notices,{...props,institution:false}));
   assert.match(staff,/aria-label="공지사항 작성"/);assert.doesNotMatch(staff,/공지사항 수정|공지 새로고침/);assert.doesNotMatch(student,/aria-label="공지사항 작성"/);
   const project=renderToStaticMarkup(createElement(ProjectNotices,{projectId:'p',onCreate:()=>{}}));
@@ -70,7 +70,7 @@ test('학생 제출 양식은 비활성 서류를 숨기고 입력을 보존하�
     term:{id:'t',startsOn:'2026-09-01',endsOn:'2026-12-31',slots:[]},etag:'version',canSchedule:true,canSubmit:true,expiresAt:'2026-12-31',
     myDocuments:{activitySubmitted:true,expensesSubmitted:true,content:'기존 활동',outcome:'기존 성과',expenses:[{date:'2026-10-25',description:'재료',amount:1000}],submittedAt:'2026-10-25',updatedAt:'2026-10-25',etag:'v'}};
   for(const documentRequirements of [{activity:true,expenses:false},{activity:false,expenses:true}]) {
-    const html=renderToStaticMarkup(createElement(ReportForm,{meeting:{...meeting,documentRequirements},reload:()=>{}}));
+    const html=renderToStaticMarkup(createElement(ReportForm,{action:{href:'/api/v1/hosted-meetings/m/documents/me',method:'PATCH'},meeting:{...meeting,documentRequirements},reload:()=>{}}));
     const fields=[...html.matchAll(/<fieldset\b([^>]*)><div[^>]*><h3>([^<]*)<\/h3>/g)];
     assert.equal(fields.length,2);
     for(const [,attributes,title] of fields) {

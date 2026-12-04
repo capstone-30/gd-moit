@@ -9,7 +9,7 @@ import {loadAccountContext,useData,useApiData,usePages,usePaginatedData} from '.
 import {PageButtons,Heading,LoadFeedback} from './client';
 import {Form} from './form';
 import {slotLabel} from '../../../shared/slots';
-import {type Config,type Me} from '../../../shared/contracts';
+import {type ApiAction,type Config,type HostedMeetingActions,type Me} from '../../../shared/contracts';
 import {dateRange,schoolDate,formatTimestamp} from './calendar';
 import {DateSlotFields} from './date-slot-fields';
 import {MeetingCardFrame} from './meeting-card';
@@ -157,16 +157,19 @@ function CreateHostedMeetings({projectId,done,onBusy,dirty,onDirtyChange}:{proje
 
 type ProjectNotice=Notice&{version:number;etag:string;meetings:Record<string,string>;submissionSummary?:{total:number;completed:number}};
 
-export function NoticeForm({projectId,initial,selected,clear,onBusy,dirty,onDirtyChange,onConflict}:{projectId?:string;initial?:ProjectNotice;selected:Record<string,string>;clear:()=>void;onBusy:(busy:boolean)=>void;dirty:boolean;onDirtyChange:(dirty:boolean)=>void;onConflict?:()=>void}) {
+export function NoticeForm({projectId,createAction,initial,selected,clear,onBusy,dirty,onDirtyChange,onConflict}:{projectId?:string;createAction?:ApiAction;initial?:ProjectNotice;selected:Record<string,string>;clear:()=>void;onBusy:(busy:boolean)=>void;dirty:boolean;onDirtyChange:(dirty:boolean)=>void;onConflict?:()=>void}) {
   const [configure,setConfigure]=useState(Boolean(initial?.documentRequirements));
   const meetingIds=Object.keys(selected);
   const defaults=initial?.documentRequirements;
-  return <Form dirtyGuard dirty={dirty} onDirtyChange={onDirtyChange} onBusy={onBusy} onConflict={onConflict} label={initial?'공지 수정 저장':projectId?'전체 모임에 공지 게시':'이 모임에 공지 게시'} disabled={!projectId&&!meetingIds.length} submit={async f=>{
+  return <Form dirtyGuard dirty={dirty} onDirtyChange={onDirtyChange} onBusy={onBusy} onConflict={onConflict} label={initial?'공지 수정 저장':projectId?'전체 모임에 공지 게시':'이 모임에 공지 게시'} disabled={!projectId&&!createAction} submit={async f=>{
     const content={title:String(f.get('title')),body:String(f.get('body')),documentRequirements:configure?{activity:f.get('requireActivity')==='on',expenses:f.get('requireExpenses')==='on'}:null};
     if(initial) {
       await api(`hosted-projects/${projectId}/notices/${initial.id}`,{method:'PATCH',body:{...content,version:initial.version}});
     } else {
-      await api(projectId?`hosted-projects/${projectId}/notices`:`hosted-meetings/${meetingIds[0]}/notices`,{method:'POST',body:{...content,documentRequirements:content.documentRequirements??undefined}});
+      const body={...content,documentRequirements:content.documentRequirements??undefined};
+      if(createAction) await api(createAction,{body});
+      else if(projectId) await api(`hosted-projects/${projectId}/notices`,{method:'POST',body});
+      else return;
     }
     clear();
   }}><p role="status">{meetingIds.length?`대상 모임 ${meetingIds.length}개: ${Object.values(selected).join(', ')}`:'이 프로젝트의 전체 모임에 게시합니다. 대상은 변경할 수 없습니다.'}</p>
@@ -198,10 +201,10 @@ export function ProjectNotices({projectId,revision=0,onCreate,onChanged,timezone
   </section>;
 }
 
-function ScheduleForm({meeting,c,reload}:{meeting:HostedMeeting;c:Config;reload:()=>void}) {
+function ScheduleForm({action,meeting,c,reload}:{action:ApiAction;meeting:HostedMeeting;c:Config;reload:()=>void}) {
   const range=dateRange(c.school!.timezone,meeting.term.startsOn,meeting.term.endsOn);
   return <section className="detail-section vertical-card"><h2>활동일·장소 설정</h2><Form dirtyGuard label="활동 일정·장소 저장" onConflict={reload} submit={async f=>{
-    await api(`hosted-meetings/${meeting.id}/schedule`,{method:'PUT',body:{date:String(f.get('date')),slot:Number(f.get('slot')),placeId:String(f.get('placeId'))},etag:meeting.etag});reload();
+    await api(action,{body:{date:String(f.get('date')),slot:Number(f.get('slot')),placeId:String(f.get('placeId'))},etag:meeting.etag});reload();
   }}><p className="help">배정된 학생 누구나 설정할 수 있습니다. 서류 제출 후에는 변경할 수 없습니다.</p>
     <DateSlotFields prefix="hosted" range={range} slots={meeting.term.slots} initialDate={meeting.date??range.min} initialSlot={meeting.slot??''} dateLabel="활동일" slotLabel="활동 교시"/>
     <label htmlFor="hosted-place">공개 장소</label><select id="hosted-place" name="placeId" required defaultValue={meeting.placeId??''}><option value="" disabled>장소 선택</option>{c.places.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
@@ -233,40 +236,40 @@ export function NoticeCard({notice:n,meetingId,members,onEdit,onDelete,audience,
   </article>;
 }
 
-export function Notices({id,institution,members,reload,timezone='UTC'}:{timezone?:string;id:string;institution:boolean;members?:InstitutionHostedMeeting['members'];reload:()=>void}) {
-  const state=usePaginatedData<Notice>(`hosted-meetings/${id}/notices`);
+export function Notices({id,read,publish,institution,members,reload,timezone='UTC'}:{timezone?:string;id:string;read:ApiAction;publish?:ApiAction;institution:boolean;members?:InstitutionHostedMeeting['members'];reload:()=>void}) {
+  const state=usePaginatedData<Notice>(read.href);
   const [composing,setComposing]=useState(false);
   const form=useFormDialog(()=>setComposing(false));
-  return <section className="detail-section vertical-card"><div className="section-heading notice-section-heading"><h2>공지사항</h2>{institution&&<button type="button" className="button notice-create" aria-label="공지사항 작성" title="공지사항 작성" aria-haspopup="dialog" onClick={()=>setComposing(true)}><ManagementIcon action="edit" label="공지사항 작성"/></button>}{!institution&&<button type="button" className="text-button" onClick={()=>{state.reload();reload();}} disabled={state.loading}>공지 새로고침</button>}</div><LoadFeedback state={state}/>{state.data&&<>{state.data.data.length===0?<p className="muted">{institution?'게시된 공지사항이 없습니다. 우측 상단 버튼으로 첫 공지를 작성해보세요.':'게시된 공지사항이 없습니다. 담당자가 공지를 등록하면 여기에 표시됩니다.'}</p>:<div className="notice-list">{state.data.data.map(n=><NoticeCard timezone={timezone} key={n.id} notice={n} meetingId={id} members={institution?members:undefined}/>)}</div>}<div className="form-actions pagination"><PageButtons {...state} nextCursor={state.data.nextCursor} labels={['이전 공지','다음 공지']}/></div></>}{institution&&composing&&<PopupDialog title="이 모임에 공지" open onClose={form.close}><NoticeForm selected={{[id]:'현재 모임'}} {...form} clear={()=>{setComposing(false);state.reload();reload();}}/>{form.confirmation}</PopupDialog>}</section>;
+  return <section className="detail-section vertical-card"><div className="section-heading notice-section-heading"><h2>공지사항</h2>{publish&&<button type="button" className="button notice-create" aria-label="공지사항 작성" title="공지사항 작성" aria-haspopup="dialog" onClick={()=>setComposing(true)}><ManagementIcon action="edit" label="공지사항 작성"/></button>}{!institution&&<button type="button" className="text-button" onClick={()=>{state.reload();reload();}} disabled={state.loading}>공지 새로고침</button>}</div><LoadFeedback state={state}/>{state.data&&<>{state.data.data.length===0?<p className="muted">{institution?'게시된 공지사항이 없습니다. 우측 상단 버튼으로 첫 공지를 작성해보세요.':'게시된 공지사항이 없습니다. 담당자가 공지를 등록하면 여기에 표시됩니다.'}</p>:<div className="notice-list">{state.data.data.map(n=><NoticeCard timezone={timezone} key={n.id} notice={n} meetingId={id} members={institution?members:undefined}/>)}</div>}<div className="form-actions pagination"><PageButtons {...state} nextCursor={state.data.nextCursor} labels={['이전 공지','다음 공지']}/></div></>}{publish&&composing&&<PopupDialog title="이 모임에 공지" open onClose={form.close}><NoticeForm createAction={publish} selected={{[id]:'현재 모임'}} {...form} clear={()=>{setComposing(false);state.reload();reload();}}/>{form.confirmation}</PopupDialog>}</section>;
 }
 
 export function HostedMeetingDetail({id,institution=false}:{id:string;institution?:boolean}) {
   const load=useCallback(async(signal:AbortSignal)=>{
-    const [m,context]=await Promise.all([api<HostedMeeting|InstitutionHostedMeeting>(`hosted-meetings/${id}`,{signal}),loadAccountContext(signal)]);
-    return {m:m.data,me:context?.me,c:context?.c};
+    const [m,context]=await Promise.all([api<HostedMeeting|InstitutionHostedMeeting,HostedMeetingActions>(`hosted-meetings/${id}`,{signal}),loadAccountContext(signal)]);
+    return {m:m.data,actions:m.actions,me:context?.me,c:context?.c};
   },[id,institution]);
   const state=useData(load),d=state.data;
   const projectId=institution?d?.m.projectId:undefined;
   useBackLink(projectId?{href:projectPath(projectId),label:'프로젝트로 돌아가기'}:null);
   return <><LoadFeedback state={state} recovery={{href:institution?(projectId?projectPath(projectId):base(true)):"/meetings/manage",label:"모임 목록으로 돌아가기"}}/>{d&&<>
-    <Heading title={d.m.title} description={`${scheduleLabel(d.m)} · ${d.m.place??'장소 미정'}`}>{institution&&<div className="management-actions"><DeleteHostedMeeting id={d.m.id} projectId={d.m.projectId}/></div>}</Heading>
+    <Heading title={d.m.title} description={`${scheduleLabel(d.m)} · ${d.m.place??'장소 미정'}`}>{d.actions?.close&&<div className="management-actions"><DeleteHostedMeeting action={d.actions.close} projectId={d.m.projectId}/></div>}</Heading>
     <section className="time-banner"><span className="badge">대학 주관</span><h2>활동 안내</h2>{d.m.projectTitle&&<p>프로젝트: {d.m.projectTitle}</p>}<p>학생 {d.m.memberCount}/{d.m.capacity}명 · 자료 보관 만료: {formatTimestamp(d.m.expiresAt,d.c?.school?.timezone??'UTC')}</p><p className="help">활동 서류는 제출한 본인과 주관 담당자만 확인합니다. 연락처·계좌번호 등 불필요한 개인정보를 작성하지 마세요.</p>{d.m.activityType&&d.m.activityType!=='general'&&<Popup title="활동 참고 포스터" trigger="참고 포스터 보기"><HostedActivityPoster type={d.m.activityType}/><p className="help">참고 포스터입니다. 실제 일정·장소는 위 활동 안내를 확인하세요. 앱에서는 지원금 지급·정산을 제공하지 않습니다.</p></Popup>}</section>
-    <Notices timezone={d.c?.school?.timezone??'UTC'} id={id} institution={institution} members={'members' in d.m?d.m.members:undefined} reload={state.reload}/>
-    {!institution&&<StudentDocuments meeting={d.m} c={d.c!} me={d.me} reload={state.reload}/>}
+    {d.actions&&<Notices timezone={d.c?.school?.timezone??'UTC'} id={id} read={d.actions.notices} publish={d.actions.publishNotice} institution={institution} members={'members' in d.m?d.m.members:undefined} reload={state.reload}/>}
+    {!institution&&<StudentDocuments actions={d.actions} meeting={d.m} c={d.c!} me={d.me} reload={state.reload}/>}
   </>}</>;
 }
 
-function StudentDocuments({meeting,c,me,reload}:{meeting:HostedMeeting;c:Config;me?:Me;reload:()=>void}) {
+function StudentDocuments({actions,meeting,c,me,reload}:{actions?:HostedMeetingActions;meeting:HostedMeeting;c:Config;me?:Me;reload:()=>void}) {
   if(!meeting.isMember)return null;
   return <>
-    {meeting.canSchedule&&c.school&&<ScheduleForm meeting={meeting} c={c} reload={reload}/>}
-    <section className="detail-section vertical-card"><h2>활동 서류 제출</h2>{meeting.myDocuments&&me&&<DocumentView timezone={c.school?.timezone??'UTC'} meetingId={meeting.id} userId={me.id} documents={meeting.myDocuments}/>}<ReportForm timezone={c.school?.timezone??'UTC'} meeting={meeting} reload={reload}/></section>
-    <section className="detail-section vertical-card"><h2>모임 참여 관리</h2><p className="help">참여를 취소하면 이 주관 모임에서 나가며 제출한 활동 서류도 함께 삭제됩니다.</p><Popup title="참여 취소" triggerClassName="button danger"><Form danger label="참여 취소·서류 삭제" submit={async()=>{await api(`hosted-meetings/${meeting.id}/members/me`,{method:'DELETE'});return '/meetings/manage';}}><label className="check-line"><input type="checkbox" name="confirm" required/>참여와 제출 서류를 함께 삭제합니다.</label></Form></Popup></section>
+    {actions?.schedule&&c.school&&<ScheduleForm action={actions.schedule} meeting={meeting} c={c} reload={reload}/>}
+    <section className="detail-section vertical-card"><h2>활동 서류 제출</h2>{meeting.myDocuments&&me&&<DocumentView timezone={c.school?.timezone??'UTC'} meetingId={meeting.id} userId={me.id} documents={meeting.myDocuments}/>}<ReportForm action={actions?.submit} timezone={c.school?.timezone??'UTC'} meeting={meeting} reload={reload}/></section>
+    {actions?.leave&&<section className="detail-section vertical-card"><h2>모임 참여 관리</h2><p className="help">참여를 취소하면 이 주관 모임에서 나가며 제출한 활동 서류도 함께 삭제됩니다.</p><Popup title="참여 취소" triggerClassName="button danger"><Form danger label="참여 취소·서류 삭제" submit={async()=>{await api(actions.leave!);return '/meetings/manage';}}><label className="check-line"><input type="checkbox" name="confirm" required/>참여와 제출 서류를 함께 삭제합니다.</label></Form></Popup></section>}
   </>;
 }
 
-function DeleteHostedMeeting({id,projectId}:{id:string;projectId?:string}) {
-  return <Popup title="주관 모임 삭제" trigger={<ManagementIcon action="delete" label="주관 모임 삭제"/>} triggerClassName="button danger management-button"><Form danger label="주관 모임·전체 서류 삭제" submit={async()=>{await api(`hosted-meetings/${id}`,{method:'DELETE'});return projectId?projectPath(projectId):base(true);}}><label className="check-line"><input type="checkbox" name="confirm" required/>모임과 모든 참여·공지·제출 서류를 함께 삭제합니다. 삭제 후 되돌릴 수 없습니다.</label></Form></Popup>;
+function DeleteHostedMeeting({action,projectId}:{action:ApiAction;projectId?:string}) {
+  return <Popup title="주관 모임 삭제" trigger={<ManagementIcon action="delete" label="주관 모임 삭제"/>} triggerClassName="button danger management-button"><Form danger label="주관 모임·전체 서류 삭제" submit={async()=>{await api(action);return projectId?projectPath(projectId):base(true);}}><label className="check-line"><input type="checkbox" name="confirm" required/>모임과 모든 참여·공지·제출 서류를 함께 삭제합니다. 삭제 후 되돌릴 수 없습니다.</label></Form></Popup>;
 }
 
 function DocumentView({meetingId,userId,documents,timezone}:{timezone:string;meetingId:string;userId:string;documents:Documents}) {
@@ -277,15 +280,15 @@ function DocumentView({meetingId,userId,documents,timezone}:{timezone:string;mee
   </div>;
 }
 
-export function ReportForm({meeting,reload,timezone='UTC'}:{timezone?:string;meeting:HostedMeeting;reload:()=>void}) {
+export function ReportForm({action,meeting,reload,timezone='UTC'}:{action?:ApiAction;timezone?:string;meeting:HostedMeeting;reload:()=>void}) {
   const [expenses,setExpenses]=useState((meeting.myDocuments?.expenses??[]).map(e=>({...e,amount:String(e.amount)})));
   function change(index:number,key:'date'|'description'|'amount',value:string) {setExpenses(rows=>rows.map((row,i)=>i===index?{...row,[key]:value}:row));}
   if(!meeting.documentRequirements.activity&&!meeting.documentRequirements.expenses)return <p className="muted">현재 제출을 요구하는 서류가 없습니다. 새 제출 안내는 공지사항에서 확인해주세요.</p>;
-  if(!meeting.canSubmit)return <div className="stack"><p>{!meeting.date?'활동 일정과 장소를 먼저 설정해주세요.':'활동일부터 서류를 제출할 수 있어요.'}</p><p className="help">{meeting.date?`활동일: ${meeting.date}. `:''}{meeting.canSchedule?'위 활동 일정 설정에서 확인·수정할 수 있어요.':'설정된 활동 일정은 위 활동 안내에서 확인할 수 있어요.'}</p></div>;
+  if(!action)return <div className="stack"><p>{!meeting.date?'활동 일정과 장소를 먼저 설정해주세요.':'활동일부터 서류를 제출할 수 있어요.'}</p><p className="help">{meeting.date?`활동일: ${meeting.date}. `:''}{meeting.canSchedule?'위 활동 일정 설정에서 확인·수정할 수 있어요.':'설정된 활동 일정은 위 활동 안내에서 확인할 수 있어요.'}</p></div>;
   return <Form dirtyGuard label={meeting.myDocuments?'서류 수정 제출':'요구 서류 제출'} onConflict={reload} submit={async f=>{
     const {activity,expenses:requiresExpenses}=meeting.documentRequirements;
     try {
-      await api(`hosted-meetings/${meeting.id}/documents/me`,{method:'PATCH',body:{
+      await api(action,{body:{
         content:activity?String(f.get('content')):undefined,
         outcome:activity?String(f.get('outcome')):undefined,
         expenses:requiresExpenses?expenses.map(e=>({...e,amount:Number(e.amount)})):undefined,

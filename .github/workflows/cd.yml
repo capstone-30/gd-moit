@@ -56,7 +56,7 @@ jobs:
           tar --create --gzip --file "${RUNNER_TEMP}/release.tar.gz" \
             --exclude=./.git --exclude=./.github --exclude=./docs \
             --exclude=./frontend/.next/cache --exclude='./frontend/.env*' \
-            --exclude=./frontend/tests --exclude=./backend/tests --exclude=./backend/bruno \
+            --exclude=./frontend/tests --exclude=./backend/tests \
             .
           echo "sha256=$(sha256sum "${RUNNER_TEMP}/release.tar.gz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           du -h "${RUNNER_TEMP}/release.tar.gz"

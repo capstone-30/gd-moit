@@ -123,15 +123,18 @@ export function repositories(client:Pick<PoolClient,'query'>,runtime:Runtime):DB
     FROM schools s WHERE h.id=$1 AND s.id=$5`,values),
     createNotice:values=>client.query(`WITH publication AS MATERIALIZED (SELECT gen_random_uuid() AS id), inserted AS (
       INSERT INTO hosted_notices(meeting_id,title,body,document_requirements,publication_id)
-      SELECT m.id,$2,$3,$4::jsonb,p.id FROM unnest($1::uuid[]) AS m(id) CROSS JOIN publication p RETURNING meeting_id
-    ) UPDATE hosted_meetings h SET require_activity=($4::jsonb->>'activity')::boolean,
+      SELECT m.id,$2,$3,$4::jsonb,p.id FROM unnest($1::uuid[]) AS m(id) CROSS JOIN publication p RETURNING id,meeting_id,publication_id
+    ), updated AS (UPDATE hosted_meetings h SET require_activity=($4::jsonb->>'activity')::boolean,
       require_expenses=($4::jsonb->>'expenses')::boolean,version=h.version+1
-      FROM inserted n WHERE h.id=n.meeting_id AND $4::jsonb IS NOT NULL`,values),
+      FROM inserted n WHERE h.id=n.meeting_id AND $4::jsonb IS NOT NULL)
+    SELECT id,meeting_id,publication_id FROM inserted ORDER BY array_position($1::uuid[],meeting_id)`,values),
     listNotices:values=>client.query(`SELECT id,title,body,document_requirements AS "documentRequirements",created_at AS "createdAt",updated_at AS "updatedAt",
     to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at
     FROM hosted_notices WHERE meeting_id=$1
     AND ($2::timestamptz IS NULL OR (created_at,id)<($2::timestamptz,$3::uuid))
     ORDER BY created_at DESC,id DESC LIMIT $4`,values),
+    findNotice:values=>client.query(`SELECT id,title,body,document_requirements AS "documentRequirements",created_at AS "createdAt",updated_at AS "updatedAt"
+      FROM hosted_notices WHERE meeting_id=$1 AND id=$2`,values),
     listProjectMeetingIds:values=>client.query(`SELECT id FROM hosted_meetings WHERE project_id=$1 AND expires_at>now() ORDER BY id`,values),
     listProjectNotices:values=>client.query(`SELECT n.publication_id AS id,n.title,n.body,n.document_requirements AS "documentRequirements",
       n.created_at AS "createdAt",n.updated_at AS "updatedAt",n.version,
@@ -226,6 +229,7 @@ export function repositories(client:Pick<PoolClient,'query'>,runtime:Runtime):DB
     deleteMeeting:values=>client.query(`WITH deleted AS (DELETE FROM meetings WHERE id=$1 RETURNING id)
     INSERT INTO deletion_outbox(entity_id) SELECT id FROM deleted RETURNING entity_id`,values),
     createComment:values=>client.query('INSERT INTO comments(meeting_id,author_id,author_member_no,body) VALUES($1,$2,$3,$4) RETURNING *',values),
+    findComment:values=>client.query('SELECT * FROM comments WHERE meeting_id=$1 AND id=$2',values),
   },
   profile:{
     clearOptionalProfile:values=>client.query('UPDATE users SET display_name=NULL,department=NULL,entry_year=NULL,interests=\'{}\',optional_profile_consented_at=NULL WHERE id=$1 RETURNING *',values),
@@ -264,6 +268,7 @@ export function repositories(client:Pick<PoolClient,'query'>,runtime:Runtime):DB
     findVisibleUser:values=>client.query(`SELECT * FROM users u WHERE u.id=$1 AND u.school_id=$2
     AND ($4 OR NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=$3 AND b.blocked_id=u.id) OR (b.blocked_id=$3 AND b.blocker_id=u.id)))`,values),
     createReport:values=>client.query('INSERT INTO reports(reporter_id,target_user_id,target_meeting_id,reason) VALUES($1,$2,$3,$4) RETURNING id,status,created_at',values),
+    findOwnReport:values=>client.query('SELECT id,created_at FROM reports WHERE id=$1 AND reporter_id=$2 AND expires_at>now()',values),
     removeBlock:values=>client.query('DELETE FROM blocks WHERE blocker_id=$1 AND blocked_id=$2',values),
     createBlock:values=>client.query('INSERT INTO blocks(blocker_id,blocked_id) VALUES($1,$2) ON CONFLICT DO NOTHING',values),
     listSharedMeetings:values=>client.query(`SELECT m.id,m.host_id FROM meetings m JOIN meeting_members a ON a.meeting_id=m.id AND a.user_id=$1

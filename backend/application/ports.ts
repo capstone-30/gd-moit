@@ -70,6 +70,7 @@ export type DB={runtime:Runtime;
   updateSchedule(values:unknown[]):Promise<Records>;
   createNotice(values:unknown[]):Promise<Records>;
   listNotices(values:unknown[]):Promise<Records>;
+  findNotice(values:unknown[]):Promise<Records>;
   listProjectMeetingIds(values:unknown[]):Promise<Records>;
   listProjectNotices(values:unknown[]):Promise<Records>;
   findProjectNotice(values:unknown[]):Promise<Records>;
@@ -114,6 +115,7 @@ export type DB={runtime:Runtime;
   transferHost(values:unknown[]):Promise<Records>;
   deleteMeeting(values:unknown[]):Promise<Records>;
   createComment(values:unknown[]):Promise<Records>;
+  findComment(values:unknown[]):Promise<Records>;
   };
   profile:{
   clearOptionalProfile(values:unknown[]):Promise<Records>;
@@ -141,6 +143,7 @@ export type DB={runtime:Runtime;
   safety:{
   findVisibleUser(values:unknown[]):Promise<Records>;
   createReport(values:unknown[]):Promise<Records>;
+  findOwnReport(values:unknown[]):Promise<Records>;
   removeBlock(values:unknown[]):Promise<Records>;
   createBlock(values:unknown[]):Promise<Records>;
   listSharedMeetings(values:unknown[]):Promise<Records>;

@@ -50,10 +50,10 @@ test('프로젝트 공지는 대상마다 한 번 권한을 확인하고 전체 
       calls.push(String(id));
       return {rows:[{project_id:invalid&&id==='second'?'other':'project'}]};
     },
-    createNotice:async([ids]:unknown[])=>{assert.deepEqual(ids,['first','second']);calls.push('publish');return {rows:[]};},
+    createNotice:async([ids]:unknown[])=>{assert.deepEqual(ids,['first','second']);calls.push('publish');return {rows:[{id:'n1',meeting_id:'first',publication_id:'publication'},{id:'n2',meeting_id:'second',publication_id:'publication'}]};},
   }} as unknown as DB;
   const input={meetingIds:['first'],title:'안내',body:'내용'};
-  assert.deepEqual(await publishProjectNotice(db,actor,'project',input),{publishedCount:2});
+  assert.deepEqual(await publishProjectNotice(db,actor,'project',input),{publishedCount:2,publicationId:'publication',notices:[{id:'n1',meetingId:'first'},{id:'n2',meetingId:'second'}]});
   assert.deepEqual(calls,['first','second','publish']);
   calls.length=0;invalid=true;
   await assert.rejects(publishProjectNotice(db,actor,'project',input),{status:404});
@@ -76,7 +76,7 @@ test('공지 수정·삭제는 권한·존재·전체 배포 버전을 확인한
     }} as unknown as DB;
     const run=(role:typeof actor.role|'student'=actor.role)=>action==='update'
       ?updateProjectNotice(db,{...actor,role},'project','notice',{title:'제목',body:'본문',documentRequirements:null,version:2})
-      :deleteProjectNotice(db,{...actor,role},'project','notice',2);
+      :deleteProjectNotice(db,{...actor,role},'project','notice','"notice-v2"');
     await run();assert.deepEqual(calls,[action,'refresh']);calls.length=0;
     await assert.rejects(run('student'),{status:403});
     rows[1].version=3;

@@ -9,3 +9,9 @@ export type MeetingSummary={id:string,topic:string,type:MeetingType,place:{id:st
 export type Meeting=MeetingSummary&{termId:string,term:Config['term'],hostId:string,members:{userId:string,memberNo:number,isHost:boolean,profile:Profile}[],intersectionSlots?:number[],proposal?:null|{id:string,date:string,slot:number,acceptedMemberNos:number[],myAccepted:boolean}};
 export type Comment={id:string,memberNo:number,body:string,createdAt:string,isMine:boolean};
 export type Availability={registered:boolean;slots:number[]};
+export type ApiAction={href:string;method:'GET'|'POST'|'PUT'|'PATCH'|'DELETE'};
+export type HostedMeetingActions={notices:ApiAction} & Partial<Record<'schedule'|'submit'|'leave'|'close'|'publishNotice',ApiAction>>;
+export type MeetingActions=Partial<Record<'join'|'leave'|'close'|'host'|'confirm'|'cancelConfirmation'|'propose'|'accept'|'withdraw'|'reject'|'comments'|'addComment'|'report'|'reportMember',ApiAction>> & {
+  removeMembers?:Record<string,ApiAction>;
+  blockMembers?:Record<string,ApiAction>;
+};

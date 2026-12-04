@@ -140,6 +140,10 @@ test('화면 API는 매 변경 CSRF를 갱신하고 ETag·본문·no-store·오�
     await api('me',{method:'DELETE'});
     assert.equal(calls[3].init?.body,undefined);
     assert.deepEqual(calls[3].init?.headers,{'X-CSRF-Token':'synthetic-csrf'});
+    await api({href:'/api/v1/meetings/selected/proposals/other/acceptances/me',method:'PUT'},{etag:'"current-meeting"'});
+    assert.equal(calls[5].url,'/api/v1/meetings/selected/proposals/other/acceptances/me');
+    assert.equal(calls[5].init?.method,'PUT');
+    assert.equal(calls[5].init?.body,undefined);
     globalThis.fetch=async()=>Response.json({error:{message:'다시 조회',code:'VERSION_CONFLICT',row:2}},{status:412,headers:{'retry-after':'60'}});
     await assert.rejects(api('meetings/test'),(e:unknown)=>e instanceof RequestError && e.status===412 && e.code==='VERSION_CONFLICT' && e.retryAfter===60 && e.row===2);
     calls.length=0;globalThis.fetch=async(url,init)=>{calls.push({url:String(url),init});return Response.json({error:{message:'인증 실패',code:'CSRF_INVALID'}},{status:403});};
@@ -342,7 +346,7 @@ test('변경 폐기 확인 창은 제목·안내와 삭제·계속 변경 버튼
 
 test('참여자 항목 전체가 안전 메뉴를 열고 본인은 읽기 전용으로 표시한다',()=>{
   const member={userId:'other',memberNo:2,isHost:false,profile:{department:'컴퓨터공학과',entryYear:2026,interests:['웹']}};
-  const render=(me:string,host=false)=>renderToStaticMarkup(createElement(Participant,{member,me,host,path:'meetings/id',listPath:'/meetings',reload:()=>{}}));
+  const render=(me:string,host=false)=>renderToStaticMarkup(createElement(Participant,{member,me,host,actions:{...(host?{host:{href:'/api/v1/meetings/id/host',method:'PUT'},removeMembers:{other:{href:'/api/v1/meetings/id/members/other',method:'DELETE'}}}:{}),reportMember:{href:'/api/v1/reports',method:'POST'},blockMembers:{other:{href:'/api/v1/me/blocks/other',method:'PUT'}}},listPath:'/meetings',reload:()=>{}}));
   const html=render('me',true),trigger=html.slice(0,html.indexOf('<dialog'));
   assert.match(trigger,/<button[^>]*aria-haspopup="dialog"/);
   assert.match(trigger,/참여자 2/);assert.match(trigger,/컴퓨터공학과/);
@@ -439,7 +443,7 @@ test('로그인 복귀는 역할에 맞는 내부 화면만 허용한다',async(
 test('조율 패널은 역할과 상태에 맞는 거절·재조율 및 동의 초기화를 안내한다',async()=>{
   const {Coordination}=await import('../app/components/meeting');
   const base={state:'proposing',memberCount:2,intersectionSlots:[],proposal:{id:'p',date:'2026-11-16',slot:101,acceptedMemberNos:[2],myAccepted:true}};
-  const render=(host:boolean,m=base)=>renderToStaticMarkup(createElement(Coordination,{m:m as never,c:{} as never,etag:'"v1"',path:'meetings/id',host,reload:()=>{},onNotice:()=>{}}));
+  const render=(host:boolean,m=base)=>renderToStaticMarkup(createElement(Coordination,{m:m as never,c:{} as never,version:'"v1"',actions:host?{withdraw:{href:'/api/v1/proposal',method:'DELETE'},...(m.state==='confirmed'?{cancelConfirmation:{href:'/api/v1/confirmation',method:'DELETE'}}:{})}:{reject:{href:'/api/v1/rejections',method:'POST'}},host,reload:()=>{},onNotice:()=>{}}));
   const member=render(false);assert.match(member,/제안 거절/);assert.match(member,/모든 참여자의 기존 수락을 취소/);assert.doesNotMatch(member,/제안 철회/);
   const host=render(true);assert.match(host,/제안 철회/);assert.doesNotMatch(host,/제안 거절<\/button>/);
   const confirmed={...base,state:'confirmed',proposal:null} as unknown as typeof base;

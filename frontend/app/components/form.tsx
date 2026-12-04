@@ -54,7 +54,7 @@ export function Form({children,submit,label='저장',successMessage='완료했�
       if(typeof result==='string') setDestination(result);
     } catch(error) {
       setStatus(error instanceof RequestError?error:new Error('연결에 실패했습니다. 입력을 유지하고 다시 시도해주세요.'));
-      if(error instanceof RequestError && ['VERSION_CONFLICT','PROPOSAL_STALE'].includes(error.code)) onConflict?.();
+      if(error instanceof RequestError && ['PRECONDITION_REQUIRED','VERSION_CONFLICT','PROPOSAL_STALE'].includes(error.code)) onConflict?.();
     } finally {
       onBusy?.(false);
     }

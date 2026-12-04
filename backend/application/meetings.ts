@@ -1,5 +1,6 @@
 import type {DB} from './ports';
 import {requireThat} from '../domain/errors';
+import {matchesEntityTag} from '../domain/entity-tags';
 import {termFor,termSlots,validateDate,validatePlace} from './configuration';
 import {publicProfile,etag,intersection,shouldReset,type Actor} from '../domain/meetings';
 export {publicProfile,etag,intersection,shouldReset,type Actor} from '../domain/meetings';
@@ -47,7 +48,7 @@ export async function revalidate(db:DB,id:string,checkTime=true) {
     await db.meetings.resetCoordination([id]);
   } else await db.meetings.incrementVersion([id]);
 }
-export function checkVersion(m:{id:string,version:number},expected:string|null) {requireThat(expected,428,'PRECONDITION_REQUIRED');requireThat(expected===etag(m),412,'VERSION_CONFLICT');}
+export function checkVersion(m:{id:string,version:number},expected:string|null) {requireThat(expected,428,'PRECONDITION_REQUIRED');requireThat(matchesEntityTag(expected,etag(m)),412,'VERSION_CONFLICT');}
 export function requireMember(ms:Record<string,any>[],actor:Actor) {const member=ms.find(r=>r.user_id===actor.id);requireThat(member,403,'FORBIDDEN');return member;}
 export async function createMeeting(db:DB,actor:Actor,input:{termId:string,topic:string,type:string,placeId:string,capacity:number,twoPersonAcknowledged?:boolean}) {
   const term=await termFor(db,input.termId,actor.school_id);
@@ -151,4 +152,16 @@ export async function addComment(db:DB,actor:Actor,id:string,body:string) {
   await getMeeting(db,actor,id);const member=requireMember(await members(db,id),actor);
   const c=(await db.meetings.createComment([id,actor.id,member.member_no,body])).rows[0];
   return commentView(c,actor.id);
+}
+export async function comment(db:DB,actor:Actor,id:string,commentId:string) {
+  await getMeeting(db,actor,id);requireMember(await members(db,id),actor);
+  const {rows:[row]}=await db.meetings.findComment([id,commentId]);
+  requireThat(row,404,'NOT_FOUND');
+  return commentView(row,actor.id);
+}
+export async function proposal(db:DB,actor:Actor,id:string,proposalId:string) {
+  await getMeeting(db,actor,id);requireMember(await members(db,id),actor);
+  const {rows:[row]}=await db.meetings.findProposal([proposalId,id]);
+  requireThat(row,404,'NOT_FOUND');
+  return proposalView(db,actor,row);
 }

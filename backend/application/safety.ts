@@ -11,6 +11,11 @@ export async function report(db:DB,actor:Actor,input:{targetType:string,targetId
   const r=(await db.safety.createReport([actor.id,input.targetType==='user'?input.targetId:null,input.targetType==='meeting'?input.targetId:null,input.reason])).rows[0];
   return {id:r.id,status:r.status,createdAt:r.created_at.toISOString()};
 }
+export async function reportReceipt(db:DB,actor:Actor,id:string) {
+  const {rows:[row]}=await db.safety.findOwnReport([id,actor.id]);
+  requireThat(row,404,'NOT_FOUND');
+  return {id:row.id,createdAt:row.created_at.toISOString()};
+}
 export async function block(db:DB,actor:Actor,id:string,remove=false) {
   if(remove) {await db.safety.removeBlock([actor.id,id]);return;}
   await targetUser(db,actor,id,true);requireThat(actor.id!==id,400,'INVALID_INPUT');

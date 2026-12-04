@@ -30,8 +30,9 @@ const school=randomUUID(),term=randomUUID(),place=randomUUID();
 const users=Array.from({length:7},(_,i)=>({id:randomUUID(),raw:`test-session-${i}`,school_id:school}));
 const today=new Date().toISOString().slice(0,10), weekday=new Date(`${today}T00:00:00Z`).getUTCDay()||7,slot=weekday*100+1,other=weekday*100+2;
 async function request(path:string,method='GET',user=users[0],body?:unknown,headers:Record<string,string>={}) {
-  const r=await handle(new Request(`http://localhost:3000/api/v1/${path}`,{method,headers:{cookie:`moit_session=${user.raw}`,origin:process.env.APP_ORIGIN!, 'x-csrf-token':csrfFor(user.raw),...(body!==undefined?{'content-type':'application/json'}:{}),...headers},...(body!==undefined?{body:JSON.stringify(body)}:{})}));
-  return {status:r.status,body:[204,405].includes(r.status)?null:r.headers.get('content-type')?.startsWith('text/csv')?await r.text():await r.json(),headers:r.headers};
+  const url=new URL(path,'http://localhost:3000/api/v1/');
+  const r=await handle(new Request(url,{method,headers:{cookie:`moit_session=${user.raw}`,origin:process.env.APP_ORIGIN!, 'x-csrf-token':csrfFor(user.raw),...(body!==undefined?{'content-type':'application/json'}:{}),...headers},...(body!==undefined?{body:JSON.stringify(body)}:{})}));
+  return {status:r.status,body:method==='HEAD'||[204,304,405].includes(r.status)?null:r.headers.get('content-type')?.startsWith('text/csv')?await r.text():await r.json(),headers:r.headers};
 }
 async function create(user=users[0],capacity=3,topic='test') {
   const r=await request('meetings','POST',user,{termId:term,placeId:place,topic,type:'study',capacity,...(capacity===2?{twoPersonAcknowledged:true}:{})});assert.equal(r.status,201,JSON.stringify(r.body));return r.body.data.id as string;
@@ -68,6 +69,30 @@ async function fixture() {
 test('실제 PostgreSQL REST 계약·동시성·삭제', {skip:!enabled}, async t=>{
   try {
     await fixture();
+    await t.test('모임 ETag는 표현을 검증하고 서버 동작으로 참여와 일정 확정을 진행한다',async()=>{
+      const id=await create(),path=`meetings/${id}`;
+      const host=await request(path),visitor=await request(path,'GET',users[1]);
+      const tag=host.headers.get('etag')!;
+      assert.ok(tag);
+      assert.notEqual(visitor.headers.get('etag'),tag);
+      assert.equal(visitor.headers.get('meeting-version'),host.headers.get('meeting-version'));
+      for(const method of ['GET','HEAD']) {
+        const cached=await request(path,method,users[0],undefined,{'if-none-match':`"other", W/${tag}`});
+        assert.equal(cached.status,304);
+        assert.equal(cached.headers.get('etag'),tag);
+        assert.equal(cached.body,null);
+      }
+      assert.equal((await request(path,'GET',users[1],undefined,{'if-none-match':tag})).status,200);
+      assert.equal((await request(path,'GET',users[0],undefined,{'if-none-match':`invalid ${tag}`})).status,200);
+      assert.equal((await request(path,'HEAD',users[0],undefined,{'if-match':`W/${tag}`,'if-none-match':tag})).status,412);
+      assert.equal(visitor.body.actions.comments,undefined);
+      const join=visitor.body.actions.join;
+      assert.equal((await request(join.href,join.method,users[1])).status,200);
+      const current=await request(path),confirm=current.body.actions.confirm;
+      assert.equal((await request(confirm.href,confirm.method,users[0],{date:today,slot},{'if-match':`"stale", ${current.headers.get('meeting-version')!}`})).status,200);
+      assert.ok((await request(path)).body.actions.cancelConfirmation);
+      assert.equal((await request(path,'DELETE')).status,204);
+    });
     await t.test('데모는 현재 기능의 예시를 채우고 재실행 시 수정 내용과 제출 자료를 보존한다',async()=>{
       const client=await pool.connect();
       try {
@@ -240,6 +265,11 @@ test('실제 PostgreSQL REST 계약·동시성·삭제', {skip:!enabled}, async 
       const batch=await request(path,'POST',staff,{meetings:[meeting,{...meeting,title:'둘째 모임',studentEmails:['user3@school.example','user2@school.example']}]});
       assert.equal(batch.status,201,JSON.stringify(batch.body));assert.equal(batch.body.data.createdCount,2);
       const ids=batch.body.data.meetings.map((m:{id:string})=>m.id);
+      assert.equal(batch.headers.get('location'),`/api/v1/hosted-meetings/${ids[0]}`);
+      for(const id of ids) {
+        assert.ok(batch.headers.get('link')?.includes(`</api/v1/hosted-meetings/${id}>; rel="item"`));
+        assert.equal((await request(`hosted-meetings/${id}`,'GET',staff)).status,200);
+      }
       assert.deepEqual(batch.body.data.meetings[1].members.map((m:{userId:string;memberNo:number})=>[m.userId,m.memberNo]),[[users[3].id,1],[users[2].id,2]]);
       assert.ok(batch.body.data.meetings.every((m:{projectId:string;projectTitle:string;date:null})=>m.projectId===id&&m.projectTitle==='프로젝트'&&m.date===null));
       const listed=await request(`hosted-meetings?projectId=${id}`,'GET',staff);
@@ -303,9 +333,12 @@ test('실제 PostgreSQL REST 계약·동시성·삭제', {skip:!enabled}, async 
       assert.equal((await request(path,'POST',users[0],notice)).status,403);
       assert.equal((await request(otherPath,'POST',staff,notice)).status,409);
       assert.equal((await request(path,'POST',staff,notice,{'x-csrf-token':'bad'})).status,403);
-      assert.equal((await request(path,'POST',staff,notice)).status,201);
+      const published=await request(path,'POST',staff,notice);
+      assert.equal(published.status,201);
       const list=await request(path,'GET',staff);assert.equal(list.status,200,JSON.stringify(list.body));assert.equal(list.body.data.length,1);
       const n=list.body.data[0];assert.equal(Object.keys(n.meetings).length,2);
+      assert.equal(published.headers.get('location'),`/api/v1/${path}/${n.id}`);
+      assert.equal((await request(published.headers.get('location')!,'GET',staff)).body.data.title,notice.title);
       assert.equal(n.etag,`"${n.id}-v${n.version}"`);
       assert.deepEqual(n.submissionSummary,{total:4,completed:0});
       assert.equal((await request(path,'POST',staff,{...notice,meetingIds:[ids[0]]})).status,400);
@@ -444,8 +477,13 @@ test('실제 PostgreSQL REST 계약·동시성·삭제', {skip:!enabled}, async 
       assert.equal((await request(`${p}/members/me`,'PUT',student)).status,405);
       assert.equal((await request(`${p}/schedule`,'PUT',staff,schedule,{'if-match':created.body.data.etag})).status,403);
       assert.equal((await request(`${p}/schedule`,'PUT',users[4],schedule,{'if-match':created.body.data.etag})).status,404);
-      assert.equal((await request(`${p}/schedule`,'PUT',student,schedule)).status,412);
-      const race=await Promise.all([student,users[1]].map(u=>request(`${p}/schedule`,'PUT',u,schedule,{'if-match':created.body.data.etag})));
+      assert.equal((await request(`${p}/schedule`,'PUT',student,schedule)).status,428);
+      const assigned=await request(p,'GET',student),manager=await request(p,'GET',staff);
+      const action=assigned.body.actions.schedule;
+      assert.equal(assigned.body.actions.close,undefined);
+      assert.equal(manager.body.actions.schedule,undefined);
+      assert.deepEqual(manager.body.actions.close,{href:`/api/v1/${p}`,method:'DELETE'});
+      const race=await Promise.all([student,users[1]].map(u=>request(action.href,action.method,u,schedule,{'if-match':created.body.data.etag})));
       assert.deepEqual(race.map(r=>r.status).sort(),[200,412]);
       const scheduled=race.find(r=>r.status===200)!.body.data;
       assert.equal(scheduled.date,today);
@@ -461,7 +499,7 @@ test('실제 PostgreSQL REST 계약·동시성·삭제', {skip:!enabled}, async 
       assert.equal((await request(p,'GET',peer)).body.data.myDocuments,null);
       assert.equal((await request(p,'GET',peer)).body.data.canSchedule,false);
       assert.equal((await request(p,'GET',peer)).body.data.members,undefined);
-      assert.equal((await request(`${p}/documents/me`,'PATCH',student,documents)).status,412);
+      assert.equal((await request(`${p}/documents/me`,'PATCH',student,documents)).status,428);
       const updated=await request(`${p}/documents/me`,'PATCH',student,{...documents,outcome:'수정 성과'},{'if-match':etag});assert.equal(updated.status,200);
       assert.equal((await request(`${p}/documents/me`,'PATCH',student,documents,{'if-match':etag})).status,412);
       const detail=await request(p,'GET',staff);assert.equal(detail.body.data.members.filter((m:{documents:unknown})=>m.documents).length,1);
@@ -491,7 +529,13 @@ test('실제 PostgreSQL REST 계약·동시성·삭제', {skip:!enabled}, async 
       const otherMeeting=await createHosted(otherStaff,values);
       assert.equal((await request('hosted-meetings/notices','POST',staff,{...notice,meetingIds:[id,otherMeeting.body.data.id]})).status,404);
       assert.equal((await request(`${p}/notices`,'GET',student)).body.data.length,0);
-      assert.equal((await request('hosted-meetings/notices','POST',staff,notice)).body.data.publishedCount,2);
+      const published=await request('hosted-meetings/notices','POST',staff,notice);
+      assert.equal(published.status,201);
+      assert.equal(published.body.data.publishedCount,2);
+      const primaryNotice=published.headers.get('location')!;
+      assert.ok(primaryNotice.startsWith(`/api/v1/${p}/notices/`));
+      assert.equal((await request(primaryNotice,'GET',student)).body.data.title,notice.title);
+      assert.equal((await request(primaryNotice,'GET',otherStaff)).status,404);
       for(const target of [p,fp]) {
         const notices=await request(`${target}/notices`,'GET',student);
         assert.equal(notices.status,200);assert.equal(notices.body.data[0].body,notice.body);
@@ -635,7 +679,7 @@ test('실제 PostgreSQL REST 계약·동시성·삭제', {skip:!enabled}, async 
         assert.equal((await request(`meetings/${id}`,'GET',users[2])).body.data.term,null);
 
         d=await request(`meetings/${id}`);
-        assert.equal((await request(`meetings/${id}/confirmation`,'PUT',users[0],{date:today,slot},{'if-match':d.headers.get('etag')!})).status,200);
+        assert.equal((await request(`meetings/${id}/confirmation`,'PUT',users[0],{date:today,slot},{'if-match':d.headers.get('meeting-version')!})).status,200);
         const mine=(await request('meetings')).body.data.find((m:{id:string})=>m.id===id);
         const outsider=(await request('meetings','GET',users[2])).body.data.find((m:{id:string})=>m.id===id);
         assert.equal(mine.isMember,true);assert.equal(outsider.isMember,false);
@@ -669,7 +713,7 @@ test('실제 PostgreSQL REST 계약·동시성·삭제', {skip:!enabled}, async 
       let d=await request(`meetings/${id}`);
       assert.equal((await request(`meetings/${id}/confirmation`,'PUT',users[0],{date:today,slot})).status,428);
       assert.equal((await request(`meetings/${id}/confirmation`,'PUT',users[0],{date:today,slot},{'if-match':'"stale"'})).status,412);
-      const confirmed=await request(`meetings/${id}/confirmation`,'PUT',users[0],{date:today,slot},{'if-match':d.headers.get('etag')!});assert.equal(confirmed.body.data.state,'confirmed');
+      const confirmed=await request(`meetings/${id}/confirmation`,'PUT',users[0],{date:today,slot},{'if-match':d.headers.get('meeting-version')!});assert.equal(confirmed.body.data.state,'confirmed');
       await availability(users[1],[]);d=await request(`meetings/${id}`);
       assert.equal(d.body.data.state,'undecided');assert.equal(d.body.data.confirmation,null);
       const version=d.body.data.version;
@@ -679,30 +723,32 @@ test('실제 PostgreSQL REST 계약·동시성·삭제', {skip:!enabled}, async 
     });
     await t.test('교집합 없는 제안·명시 전원 수락·신규 참여 차단·취소된 제안',async()=>{
       await availability(users[2],[other]);const id=await create(users[3]);await request(`meetings/${id}/members/me`,'PUT',users[2]);
-      let d=await request(`meetings/${id}`,'GET',users[3]);const p=await request(`meetings/${id}/proposals`,'POST',users[3],{date:today,slot},{'if-match':d.headers.get('etag')!});assert.equal(p.status,201);
+      let d=await request(`meetings/${id}`,'GET',users[3]);const p=await request(`meetings/${id}/proposals`,'POST',users[3],{date:today,slot},{'if-match':d.headers.get('meeting-version')!});assert.equal(p.status,201);
+      assert.equal((await request(p.headers.get('location')!,'GET',users[2])).body.data.id,p.body.data.id);
+      assert.equal((await request(p.headers.get('location')!,'GET',users[4])).status,403);
       assert.equal((await request(`meetings/${id}/members/me`,'PUT',users[4])).body.error.code,'PROPOSAL_IN_PROGRESS');
-      const pid=p.body.data.id;let accepted=await request(`meetings/${id}/proposals/${pid}/acceptances/me`,'PUT',users[3],undefined,{'if-match':p.headers.get('etag')!});assert.equal(accepted.body.data.state,'proposing');
-      accepted=await request(`meetings/${id}/proposals/${pid}/acceptances/me`,'PUT',users[2],undefined,{'if-match':accepted.headers.get('etag')!});assert.equal(accepted.body.data.state,'confirmed');
+      const pid=p.body.data.id;let accepted=await request(`meetings/${id}/proposals/${pid}/acceptances/me`,'PUT',users[3],undefined,{'if-match':p.headers.get('meeting-version')!});assert.equal(accepted.body.data.state,'proposing');
+      accepted=await request(`meetings/${id}/proposals/${pid}/acceptances/me`,'PUT',users[2],undefined,{'if-match':accepted.headers.get('meeting-version')!});assert.equal(accepted.body.data.state,'confirmed');
       assert.deepEqual((await request(`me/availability/${term}`,'GET',users[2])).body.data.slots,[other]);
       await availability(users[2],[]);
       assert.deepEqual((await request(`me/availability/${term}`,'GET',users[2])).body.data.slots,[]);
       assert.equal((await request(`meetings/${id}`,'GET',users[3])).body.data.state,'confirmed');
       await request(`meetings/${id}/members/me`,'DELETE',users[2]);
       const cancel=await create(users[3]);await request(`meetings/${cancel}/members/me`,'PUT',users[2]);d=await request(`meetings/${cancel}`,'GET',users[3]);
-      const pending=await request(`meetings/${cancel}/proposals`,'POST',users[3],{date:today,slot},{'if-match':d.headers.get('etag')!});
+      const pending=await request(`meetings/${cancel}/proposals`,'POST',users[3],{date:today,slot},{'if-match':d.headers.get('meeting-version')!});
       await availability(users[2],[other]);d=await request(`meetings/${cancel}`,'GET',users[3]);assert.equal(d.body.data.state,'undecided');
-      assert.equal((await request(`meetings/${cancel}/proposals/${pending.body.data.id}/acceptances/me`,'PUT',users[2],undefined,{'if-match':d.headers.get('etag')!})).body.error.code,'PROPOSAL_STALE');
-      const retry=await request(`meetings/${cancel}/proposals`,'POST',users[3],{date:today,slot},{'if-match':d.headers.get('etag')!});assert.equal(retry.status,201);
+      assert.equal((await request(`meetings/${cancel}/proposals/${pending.body.data.id}/acceptances/me`,'PUT',users[2],undefined,{'if-match':d.headers.get('meeting-version')!})).body.error.code,'PROPOSAL_STALE');
+      const retry=await request(`meetings/${cancel}/proposals`,'POST',users[3],{date:today,slot},{'if-match':d.headers.get('meeting-version')!});assert.equal(retry.status,201);
       await availability(users[2],[]);
       d=await request(`meetings/${cancel}`,'GET',users[3]);assert.equal(d.body.data.state,'undecided');
-      assert.equal((await request(`meetings/${cancel}/proposals/${retry.body.data.id}/acceptances/me`,'PUT',users[2],undefined,{'if-match':d.headers.get('etag')!})).body.error.code,'PROPOSAL_STALE');
+      assert.equal((await request(`meetings/${cancel}/proposals/${retry.body.data.id}/acceptances/me`,'PUT',users[2],undefined,{'if-match':d.headers.get('meeting-version')!})).body.error.code,'PROPOSAL_STALE');
       await availability(users[2],[slot]);
     });
     await t.test('참여자 거절·확정 취소는 기존 동의를 무효화하고 새 조율을 요구한다',async()=>{
       await availability(users[2],[other]);
       const id=await create(users[3]),base=`meetings/${id}`;
       await request(`${base}/members/me`,'PUT',users[2]);
-      const latest=async()=>({'if-match':(await request(base,'GET',users[3])).headers.get('etag')!});
+      const latest=async()=>({'if-match':(await request(base,'GET',users[3])).headers.get('meeting-version')!});
       const propose=async()=>{
         const p=await request(`${base}/proposals`,'POST',users[3],{date:today,slot},await latest());
         assert.equal(p.status,201);return `${base}/proposals/${p.body.data.id}`;
@@ -729,8 +775,8 @@ test('실제 PostgreSQL REST 계약·동시성·삭제', {skip:!enabled}, async 
       assert.equal((await request(`${base}/confirmation`,'DELETE',users[3],undefined,current)).status,412);
       const cancelled=await request(`${base}/confirmation`,'DELETE',users[3],undefined,confirmed);assert.equal(cancelled.status,204);
       let d=await request(base,'GET',users[3]);assert.equal(d.body.data.state,'undecided');assert.equal(d.body.data.confirmation,null);
-      const unchanged=d.headers.get('etag')!;
-      assert.equal((await request(`${base}/confirmation`,'DELETE',users[3],undefined,await latest())).headers.get('etag'),unchanged);
+      const unchanged=d.headers.get('meeting-version')!;
+      assert.equal((await request(`${base}/confirmation`,'DELETE',users[3],undefined,await latest())).headers.get('meeting-version'),unchanged);
       assert.equal((await request(`${next}/acceptances/me`,'PUT',users[2],undefined,await latest())).body.error.code,'PROPOSAL_STALE');
       const fresh=await propose();
       assert.deepEqual((await request(base,'GET',users[3])).body.data.proposal.acceptedMemberNos,[]);
@@ -743,28 +789,32 @@ test('실제 PostgreSQL REST 계약·동시성·삭제', {skip:!enabled}, async 
     await t.test('개설자 제안 철회·개설자 위임·모임 닫기',async()=>{
       await availability(users[2],[other]);const id=await create(users[3]);await request(`meetings/${id}/members/me`,'PUT',users[2]);
       let d=await request(`meetings/${id}`,'GET',users[3]);
-      const p=await request(`meetings/${id}/proposals`,'POST',users[3],{date:today,slot},{'if-match':d.headers.get('etag')!});assert.equal(p.status,201);
+      const p=await request(`meetings/${id}/proposals`,'POST',users[3],{date:today,slot},{'if-match':d.headers.get('meeting-version')!});assert.equal(p.status,201);
       const pid=p.body.data.id,proposal=`meetings/${id}/proposals/${pid}`;
-      const accepted=await request(`${proposal}/acceptances/me`,'PUT',users[2],undefined,{'if-match':p.headers.get('etag')!});assert.equal(accepted.body.data.state,'proposing');
-      const latest={'if-match':accepted.headers.get('etag')!};
+      const accepted=await request(`${proposal}/acceptances/me`,'PUT',users[2],undefined,{'if-match':p.headers.get('meeting-version')!});assert.equal(accepted.body.data.state,'proposing');
+      const latest={'if-match':accepted.headers.get('meeting-version')!};
       assert.equal((await request(proposal,'DELETE',users[2],undefined,latest)).status,403);
       assert.equal((await request(proposal,'DELETE',users[3])).status,428);
-      assert.equal((await request(proposal,'DELETE',users[3],undefined,{'if-match':p.headers.get('etag')!})).status,412);
+      assert.equal((await request(proposal,'DELETE',users[3],undefined,{'if-match':p.headers.get('meeting-version')!})).status,412);
       const withdrawn=await request(proposal,'DELETE',users[3],undefined,latest);assert.equal(withdrawn.status,204);
       d=await request(`meetings/${id}`,'GET',users[3]);
-      assert.equal(d.body.data.state,'undecided');assert.equal(d.body.data.proposal,null);assert.equal(d.headers.get('etag'),withdrawn.headers.get('etag'));
+      assert.equal(d.body.data.state,'undecided');assert.equal(d.body.data.proposal,null);assert.equal(d.headers.get('meeting-version'),withdrawn.headers.get('meeting-version'));
       assert.equal((await pool.query('SELECT status FROM proposals WHERE id=$1',[pid])).rows[0].status,'cancelled');
-      assert.equal((await request(proposal,'DELETE',users[3],undefined,{'if-match':d.headers.get('etag')!})).body.error.code,'PROPOSAL_STALE');
+      assert.equal((await request(proposal,'DELETE',users[3],undefined,{'if-match':d.headers.get('meeting-version')!})).body.error.code,'PROPOSAL_STALE');
       assert.equal((await request(`meetings/${id}/members/me`,'PUT',users[4])).status,200);
-      const current={'if-match':(await request(`meetings/${id}`,'GET',users[3])).headers.get('etag')!};
+      const current={'if-match':(await request(`meetings/${id}`,'GET',users[3])).headers.get('meeting-version')!};
       assert.equal((await request(`meetings/${id}/host`,'PUT',users[2],{userId:users[4].id},current)).status,403);
       assert.equal((await request(`meetings/${id}/host`,'PUT',users[3],{userId:users[2].id})).status,428);
       for(const target of [users[3],users[5]]) assert.equal((await request(`meetings/${id}/host`,'PUT',users[3],{userId:target.id},current)).body.error.code,'INVALID_MEMBER');
       const moved=await request(`meetings/${id}/host`,'PUT',users[3],{userId:users[2].id},current);assert.equal(moved.status,200);
-      assert.equal(moved.body.data.hostId,users[2].id);assert.equal(moved.headers.get('etag'),(await request(`meetings/${id}`,'GET',users[2])).headers.get('etag'));
+      assert.equal(moved.body.data.hostId,users[2].id);assert.equal(moved.headers.get('meeting-version'),(await request(`meetings/${id}`,'GET',users[2])).headers.get('meeting-version'));
       assert.equal((await request(`meetings/${id}/members/me`,'DELETE',users[2])).body.error.code,'HOST_CANNOT_LEAVE');
       assert.equal((await request(`meetings/${id}/members/me`,'DELETE',users[3])).status,204);
-      assert.equal((await request('reports','POST',users[4],{targetType:'meeting',targetId:id,reason:'synthetic'})).status,201);
+      const report=await request('reports','POST',users[4],{targetType:'meeting',targetId:id,reason:'synthetic'});
+      assert.equal(report.status,201);
+      const receipt=report.headers.get('location')!;
+      assert.equal((await request(receipt,'GET',users[4])).body.data.id,report.body.data.id);
+      assert.equal((await request(receipt,'GET',users[3])).status,404);
       assert.equal((await request(`meetings/${id}`,'DELETE',users[4])).status,403);
       assert.equal((await request(`meetings/${id}`,'DELETE',users[2],undefined,{'x-csrf-token':'bad'})).status,403);
       assert.equal((await request(`meetings/${id}`,'DELETE',users[2])).status,204);
@@ -780,10 +830,10 @@ test('실제 PostgreSQL REST 계약·동시성·삭제', {skip:!enabled}, async 
       const id=await create(users[3],4);
       for(const user of [users[2],users[4]]) assert.equal((await request(`meetings/${id}/members/me`,'PUT',user)).status,200);
       let d=await request(`meetings/${id}`,'GET',users[3]);
-      const p=await request(`meetings/${id}/proposals`,'POST',users[3],{date:today,slot},{'if-match':d.headers.get('etag')!});assert.equal(p.status,201);
+      const p=await request(`meetings/${id}/proposals`,'POST',users[3],{date:today,slot},{'if-match':d.headers.get('meeting-version')!});assert.equal(p.status,201);
       for(const user of [users[3],users[2],users[4]]) {
         d=await request(`meetings/${id}`,'GET',users[3]);
-        assert.equal((await request(`meetings/${id}/proposals/${p.body.data.id}/acceptances/me`,'PUT',user,undefined,{'if-match':d.headers.get('etag')!})).status,200);
+        assert.equal((await request(`meetings/${id}/proposals/${p.body.data.id}/acceptances/me`,'PUT',user,undefined,{'if-match':d.headers.get('meeting-version')!})).status,200);
       }
       const confirmed=(await request(`meetings/${id}`,'GET',users[3])).body.data;
       assert.deepEqual(confirmed.confirmation,{date:today,slot,source:'proposal'});
@@ -809,11 +859,11 @@ test('실제 PostgreSQL REST 계약·동시성·삭제', {skip:!enabled}, async 
       d=await request(`meetings/${id}`,'GET',users[3]);assert.equal(d.body.data.state,'undecided');assert.equal(d.body.data.confirmation,null);
       assert.equal((await request(`meetings/${id}/members/me`,'PUT',users[2])).status,200);
       d=await request(`meetings/${id}`,'GET',users[3]);
-      const fresh=await request(`meetings/${id}/proposals`,'POST',users[3],{date:today,slot:other},{'if-match':d.headers.get('etag')!});assert.equal(fresh.status,201);
+      const fresh=await request(`meetings/${id}/proposals`,'POST',users[3],{date:today,slot:other},{'if-match':d.headers.get('meeting-version')!});assert.equal(fresh.status,201);
       assert.notEqual(fresh.body.data.id,p.body.data.id);assert.deepEqual(fresh.body.data.acceptedMemberNos,[]);
-      const first=await request(`meetings/${id}/proposals/${fresh.body.data.id}/acceptances/me`,'PUT',users[3],undefined,{'if-match':fresh.headers.get('etag')!});
+      const first=await request(`meetings/${id}/proposals/${fresh.body.data.id}/acceptances/me`,'PUT',users[3],undefined,{'if-match':fresh.headers.get('meeting-version')!});
       assert.equal(first.body.data.state,'proposing');
-      const last=await request(`meetings/${id}/proposals/${fresh.body.data.id}/acceptances/me`,'PUT',users[2],undefined,{'if-match':first.headers.get('etag')!});assert.equal(last.body.data.state,'confirmed');
+      const last=await request(`meetings/${id}/proposals/${fresh.body.data.id}/acceptances/me`,'PUT',users[2],undefined,{'if-match':first.headers.get('meeting-version')!});assert.equal(last.body.data.state,'confirmed');
       assert.deepEqual((await request(`meetings/${id}`,'GET',users[3])).body.data.confirmation,{date:today,slot:other,source:'proposal'});
       await availability(users[2],[slot]);await availability(users[3],[slot]);
     });
@@ -837,8 +887,10 @@ test('실제 PostgreSQL REST 계약·동시성·삭제', {skip:!enabled}, async 
       assert.equal((await request(`meetings/${id}/comments`,'GET',users[2])).status,403);
       for(const body of ['<script>text only</script>','second','third']) {
         const created=await request(`meetings/${id}/comments`,'POST',users[1],{body});
-        assert.equal(created.status,201);assert.equal(created.headers.get('location'),null);
+        assert.equal(created.status,201);assert.equal(created.headers.get('location'),`/api/v1/meetings/${id}/comments/${created.body.data.id}`);
         assert.equal(created.headers.get('link'),`</api/v1/meetings/${id}/comments>; rel="related"`);
+        assert.equal((await request(created.headers.get('location')!,'GET',users[1])).body.data.body,body);
+        assert.equal((await request(created.headers.get('location')!,'GET',users[2])).status,403);
       }
       const first=await request(`meetings/${id}/comments?limit=2`);assert.equal(first.body.data.length,2);assert.ok(first.body.nextCursor);
       const second=await request(`meetings/${id}/comments?limit=2&cursor=${first.body.nextCursor}`);assert.equal(second.body.data.length,1);
@@ -924,7 +976,7 @@ test('실제 PostgreSQL REST 계약·동시성·삭제', {skip:!enabled}, async 
     });
     await t.test('OTP 오입력 5회 폐기·동시 검증 1회·주소 제한·사전 인증 CSRF',async()=>{
       const csrf=await handle(new Request('http://localhost:3000/api/v1/auth/csrf'));const csrfBody=await csrf.json(),preCookie=csrf.headers.get('set-cookie')!.split(';')[0];
-      async function pre(path:string,body:unknown) {const r=await handle(new Request(`http://localhost:3000/api/v1/${path}`,{method:'POST',headers:{cookie:preCookie,origin:process.env.APP_ORIGIN!,'x-csrf-token':csrfBody.csrfToken,'content-type':'application/json','x-real-ip':'test-ip'},body:JSON.stringify(body)}));return {status:r.status,body:await r.json()};}
+      async function pre(path:string,body:unknown) {const r=await handle(new Request(`http://localhost:3000/api/v1/${path}`,{method:'POST',headers:{cookie:preCookie,origin:process.env.APP_ORIGIN!,'x-csrf-token':csrfBody.csrfToken,'content-type':'application/json','x-real-ip':'test-ip'},body:JSON.stringify(body)}));return {status:r.status,body:await r.json(),headers:r.headers};}
       const issued=await pre('auth/otp-challenges',{email:'fresh@school.example'});assert.equal(issued.status,202);
       assert.equal(issued.body.data.demoCode,undefined);
       const id=issued.body.data.challengeId,mail=JSON.parse(await readFile(join(mailDir!,`${id}.json`),'utf8'));
@@ -938,6 +990,11 @@ test('실제 PostgreSQL REST 계약·동시성·삭제', {skip:!enabled}, async 
       const staffMail=JSON.parse(await readFile(join(mailDir!,`${staffOtp.body.data.challengeId}.json`),'utf8'));
       const staffLogin=await pre('auth/sessions',{challengeId:staffOtp.body.data.challengeId,code:staffMail.code,privacyVersion:'test-v1',privacyAcknowledged:true});
       assert.equal(staffLogin.status,201);assert.equal(staffLogin.body.data.user.role,'institution');
+      const sessionLocation=staffLogin.headers.get('location')!;
+      assert.equal(sessionLocation,'/api/v1/auth/sessions/current');
+      const currentSession=await handle(new Request(new URL(sessionLocation,'http://localhost:3000'),{headers:{cookie:staffLogin.headers.getSetCookie()[0].split(';')[0]}}));
+      assert.equal(currentSession.status,200);
+      assert.equal((await currentSession.json()).data.user.id,staffId);
       const bad=await pre('auth/otp-challenges',{email:'wrong@school.example'});const wrongId=bad.body.data.challengeId,wrongMail=JSON.parse(await readFile(join(mailDir!,`${wrongId}.json`),'utf8'));
       for(let i=0;i<5;i++) {
         const failure=await pre('auth/sessions',{challengeId:wrongId,code:wrongMail.code==='000000'?'000001':'000000',privacyVersion:'test-v1',privacyAcknowledged:true});
@@ -996,7 +1053,7 @@ test('실제 PostgreSQL REST 계약·동시성·삭제', {skip:!enabled}, async 
       const survivor=await create();
       await request(`meetings/${survivor}/members/me`,'PUT',users[1]);
       const detail=await request(`meetings/${survivor}`);
-      assert.equal((await request(`meetings/${survivor}/confirmation`,'PUT',users[0],{date:today,slot},{'if-match':detail.headers.get('etag')!})).status,200);
+      assert.equal((await request(`meetings/${survivor}/confirmation`,'PUT',users[0],{date:today,slot},{'if-match':detail.headers.get('meeting-version')!})).status,200);
       const autonomous=await create(users[3]),expired=await create(users[4]);
       await pool.query("UPDATE meetings SET expires_at=now()-interval '1 hour' WHERE id=$1",[expired]);
       const project=await request('hosted-projects','POST',staff,{title:'Restore project'});

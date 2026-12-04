@@ -2,6 +2,7 @@ import type {AccountRole} from '../../shared/account';
 import type {DocumentsInput,DocumentsSubmission,DocumentRequirements} from '../../shared/activity-documents';
 import type {DB} from './ports';
 import {ApiError,requireThat} from '../domain/errors';
+import {matchesEntityTag} from '../domain/entity-tags';
 import {settings,termSlots,validateDate,validatePlace} from './configuration';
 import {paginate,type Page} from './pagination';
 
@@ -92,7 +93,8 @@ async function insertMeeting(db:DB,actor:Actor,input:MeetingInput,termId:string,
 export async function schedule(db:DB,actor:Actor,id:string,input:{date:string;slot:number;placeId:string},expected:string|null) {
   requireThat(actor.role==='student',403,'FORBIDDEN');
   const h=await get(db,actor,id);
-  requireThat(etag(h.id,h.version)===expected,412,'VERSION_CONFLICT');
+  requireThat(expected,428,'PRECONDITION_REQUIRED');
+  requireThat(matchesEntityTag(expected,etag(h.id,h.version)),412,'VERSION_CONFLICT');
   requireThat(!h.has_documents,409,'STATE_CONFLICT');
   await validateDate(db,h.term_id,actor.school_id,input.date,input.slot);
   await validatePlace(db,input.placeId,actor.school_id);
@@ -105,8 +107,8 @@ export async function publishNotice(db:DB,actor:Actor,input:{meetingIds:string[]
     const m=await get(db,actor,id);
     if(projectId) requireThat(m.project_id===projectId,404,'NOT_FOUND');
   }
-  await db.hostedMeetings.createNotice([input.meetingIds,input.title,input.body,input.documentRequirements?JSON.stringify(input.documentRequirements):null]);
-  return {publishedCount:input.meetingIds.length};
+  const {rows}=await db.hostedMeetings.createNotice([input.meetingIds,input.title,input.body,input.documentRequirements?JSON.stringify(input.documentRequirements):null]);
+  return {publishedCount:rows.length,publicationId:rows[0].publication_id as string,notices:rows.map(r=>({id:r.id as string,meetingId:r.meeting_id as string}))};
 }
 export async function projectNotices(db:DB,actor:Actor,id:string,p:Page) {
   await project(db,actor,id);
@@ -119,23 +121,34 @@ export async function publishProjectNotice(db:DB,actor:Actor,id:string,input:Omi
   requireThat(meetings.length>0,409,'STATE_CONFLICT');
   return publishNotice(db,actor,{...input,meetingIds:meetings.map(m=>m.id)},id);
 }
-async function projectNotice(db:DB,actor:Actor,projectId:string,id:string,version:number) {
+export async function projectNoticeDetail(db:DB,actor:Actor,projectId:string,id:string) {
+  await project(db,actor,projectId);
+  const {rows}=await db.hostedMeetings.findProjectNotice([projectId,id]);
+  const notice=rows[0];
+  requireThat(notice,404,'NOT_FOUND');
+  return {id,title:notice.title,body:notice.body,documentRequirements:notice.document_requirements,
+    createdAt:notice.created_at,updatedAt:notice.updated_at,version:notice.version,etag:etag(id,notice.version)};
+}
+async function projectNotice(db:DB,actor:Actor,projectId:string,id:string) {
   await project(db,actor,projectId);
   const rows=(await db.hostedMeetings.findProjectNotice([projectId,id])).rows;
   requireThat(rows.length>0,404,'NOT_FOUND');
-  requireThat(rows.every(n=>n.version===version),412,'VERSION_CONFLICT');
   return rows;
 }
 export async function updateProjectNotice(db:DB,actor:Actor,projectId:string,id:string,input:{title:string;body:string;documentRequirements:DocumentRequirements|null;version:number}) {
-  const rows=await projectNotice(db,actor,projectId,id,input.version);
+  const rows=await projectNotice(db,actor,projectId,id);
+  requireThat(rows.every(n=>n.version===input.version),412,'VERSION_CONFLICT');
   const ids=rows.map(n=>n.meeting_id);
   const updated=await db.hostedMeetings.updateProjectNotice([id,ids,input.title,input.body,input.documentRequirements===null?null:JSON.stringify(input.documentRequirements),input.version]);
   requireThat(updated.rows.length===rows.length,412,'VERSION_CONFLICT');
   await db.hostedMeetings.refreshDocumentRequirements([ids]);
   return {updatedCount:rows.length};
 }
-export async function deleteProjectNotice(db:DB,actor:Actor,projectId:string,id:string,version:number) {
-  const rows=await projectNotice(db,actor,projectId,id,version);
+export async function deleteProjectNotice(db:DB,actor:Actor,projectId:string,id:string,expected:string|null) {
+  const rows=await projectNotice(db,actor,projectId,id);
+  requireThat(expected,428,'PRECONDITION_REQUIRED');
+  const version=rows[0].version;
+  requireThat(rows.every(n=>n.version===version)&&matchesEntityTag(expected,etag(id,version)),412,'VERSION_CONFLICT');
   const ids=rows.map(n=>n.meeting_id);
   const deleted=await db.hostedMeetings.deleteProjectNotice([id,ids,version]);
   requireThat(deleted.rows.length===rows.length,412,'VERSION_CONFLICT');
@@ -145,6 +158,12 @@ export async function notices(db:DB,actor:Actor,id:string,p:Page) {
   await get(db,actor,id);
   const rows=(await db.hostedMeetings.listNotices([id,p.after?.at??null,p.after?.id??null,p.limit+1])).rows;
   return paginate(rows,p,({cursor_at,...notice})=>notice);
+}
+export async function noticeDetail(db:DB,actor:Actor,meetingId:string,id:string) {
+  await get(db,actor,meetingId);
+  const {rows:[notice]}=await db.hostedMeetings.findNotice([meetingId,id]);
+  requireThat(notice,404,'NOT_FOUND');
+  return notice;
 }
 export async function remove(db:DB,actor:Actor,id:string) {
   requireThat(actor.role==='institution',403,'FORBIDDEN');await get(db,actor,id);
@@ -161,7 +180,8 @@ export async function submit(db:DB,actor:Actor,id:string,input:DocumentsSubmissi
   requireThat((input.content===undefined||h.require_activity)&&(input.expenses===undefined||h.require_expenses),409,'STATE_CONFLICT');
   requireThat(h.activity_date!==null&&h.activity_date<=h.today&&(input.expenses??[]).every(e=>e.date<=h.today),422,'DATE_OUT_OF_RANGE');
   const current=(await db.hostedMeetings.findOwnDocuments([id,actor.id])).rows[0];
-  requireThat((current?etag(current.membership_id,current.version):null)===expected,412,'VERSION_CONFLICT');
+  if(current) requireThat(expected,428,'PRECONDITION_REQUIRED');
+  requireThat(current?matchesEntityTag(expected,etag(current.membership_id,current.version)):expected===null,412,'VERSION_CONFLICT');
   await db.hostedMeetings.saveDocuments([id,actor.id,input.content??null,input.outcome??null,input.expenses===undefined?null:JSON.stringify(input.expenses)]);
   return detail(db,actor,id);
 }

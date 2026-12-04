@@ -133,6 +133,25 @@ test('HEAD는 성공·오류 본문을 제거하고 OPTIONS는 경로별 메서�
   assert.equal(denied.status,401);assert.equal(await denied.text(),'');
 });
 
+test('OpenAPI는 라우트의 생성·조건부 요청·무본문 응답을 기술한다',async()=>{
+  const {GET}=await import('../../frontend/app/openapi.json/route');
+  const {paths}=await GET().json();
+  assert.ok(paths['/meetings'].post.responses[201].headers.Location.required);
+  assert.equal(paths['/meetings'].post.requestBody.content['application/json'].example.type,'study');
+  assert.equal(paths['/hosted-projects/{projectId}/notices'].post.requestBody.content['application/json'].example.documentRequirements.activity,true);
+  const detail=paths['/meetings/{meetingId}'];
+  assert.ok(detail.get.responses[304].headers.ETag);
+  assert.equal(detail.head.responses[200].content,undefined);
+  assert.ok(detail.options.responses[204].headers.Allow);
+  const {put}=paths['/hosted-meetings/{meetingId}/schedule'];
+  assert.ok(put.parameters.find((parameter:{name:string})=>parameter.name==='If-Match').required);
+  assert.equal(typeof put.requestBody.content['application/json'].example.slot,'number');
+  assert.ok(put.responses[428]);
+  assert.ok(put.responses[412]);
+  assert.equal(paths['/auth/sessions/current'].get.security.length,1);
+  assert.equal(paths['/auth/sessions/current'].delete.security.length,0);
+});
+
 test('세션이 끝난 쿠키로도 화면과 같은 흐름(CSRF 발급 → 로그아웃)으로 로그아웃하고 쿠키를 지운다',async()=>{
   const previousOrigin=process.env.APP_ORIGIN,origin='http://localhost:3000';
   process.env.APP_ORIGIN=origin;
