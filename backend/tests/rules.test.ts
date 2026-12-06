@@ -158,7 +158,7 @@ test('세션이 끝난 쿠키로도 화면과 같은 흐름(CSRF 발급 → 로�
   try {
     const removed:unknown[]=[];
     for(const [raw,session] of [['valid-session',{id:'user',role:'student'}],['ended-session',undefined]] as const) {
-      const db={runtime:{security:{hash}},auth:{
+      const db={runtime:{demoEnabled:false,security:{hash}},auth:{
         findSession:async(values:unknown[])=>({rows:session&&values[0]===hash(raw)?[session]:[],rowCount:session?1:0}),
         removeSession:async(values:unknown[])=>{removed.push(values[0]);return {rows:[],rowCount:0};},
       }} as unknown as DB;

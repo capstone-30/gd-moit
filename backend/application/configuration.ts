@@ -8,7 +8,7 @@ export async function settings(db:DB) {
   return (await db.configuration.getSettings()).rows[0];
 }
 export async function registrationReady(db:DB,config:Awaited<ReturnType<typeof settings>>) {
-  if(db.runtime.demoEnabled&&config?.privacy_version===demoPrivacyVersion) return true;
+  if(db.runtime.demoEnabled||config?.privacy_version===demoPrivacyVersion) return db.runtime.demoEnabled&&config?.privacy_version===demoPrivacyVersion;
   if(!config || !config.registration_open || !config.launch_verified_at || config.today>=config.service_ends_on || config.today<config.starts_on || config.today>config.ends_on) return false;
   const notice=config.privacy_notice;
   if(!privacyKeys.every(k=>notice[k] && (typeof notice[k]!=='string'||notice[k].trim()))) return false;

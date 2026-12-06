@@ -69,3 +69,18 @@ sudo systemctl list-timers moit-retention.timer
 
 - 서비스가 재시작 한도에 도달하거나 일일 삭제 작업이 실패하면 경보를 전송한다. 서비스와 삭제 작업 로그는 보관 기한이 적용된 `journalctl -u moit -u moit-retention`으로 확인한다.
 - 배포 직후에는 `/api/v1/configuration`의 HTTPS 응답과 가입 차단 상태를 확인한다. 문제가 발생하면 `/opt/moit/current`를 직전 호환 릴리스로 되돌려 재시작하며, [서버 설치](#서버-설치)에 명시된 롤백 제한을 준수한다.
+
+## 스테이징 합성 계정 시연
+
+1. 이름이 `_demo`로 끝나는 빈 스테이징 전용 DB와 별도 자격 증명을 준비한다. `/etc/moit/app.env`, `/etc/moit/migrate.env`, `/etc/moit/retention.env`의 DB 연결 대상을 모두 이 DB로 맞춘다. 앱과 일일 삭제 환경에서 `MOIT_ENV=staging`, `DEMO_LOGIN=true`, HTTPS `APP_ORIGIN`을 설정한다. 앱은 스테이징 전용 `AUTH_SECRET`을 사용한다. 스테이징 데모는 메일, 삭제 목록, AI 입력을 외부로 전송하지 않는다.
+2. 스테이징에 릴리스를 배포해 마이그레이션을 적용한다. 배포 후 앱 환경을 읽는 일회성 서비스로 합성 계정과 데이터를 채운다.
+
+   ```sh
+   sudo systemd-run --quiet --wait --pipe --collect \
+     -p User=moit -p Group=moit -p WorkingDirectory=/opt/moit/current \
+     -p EnvironmentFile=/etc/moit/app.env -p Environment=NODE_ENV=production \
+     /usr/bin/node --conditions=react-server --import tsx backend/scripts/demo.ts --seed-only
+   ```
+
+3. `/api/v1/configuration`에서 `registrationAvailable: true`와 합성 계정 4개를 확인한다. `/login`에서 학생·담당자 각각 화면에 표시된 OTP로 로그인해 역할별 홈을 확인한다.
+4. 실제 학교 이메일 인증은 별도 운영 환경에서 연다. 앱의 `DEMO_LOGIN=false`와 운영 전용 DB·인증 비밀을 사용한다. [첫 테스트 초기 설정과 실제 고지](02-operations.md#첫-테스트-운영값)를 적용하고, [출시 조건](../01-func/01-common.md#출시-조건)과 OTP 메일 수신을 검증한 뒤 가입을 연다. 시연 종료 후 스테이징 합성 데이터를 폐기한다.

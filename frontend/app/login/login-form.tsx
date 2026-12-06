@@ -45,7 +45,7 @@ export default function Login({next}:{next?:string}) {
       </ol>
       <h1 id="login-title">{challenge?'인증번호를 입력해주세요':'학교 이메일로 시작해요'}</h1>
       <p className="muted">{challenge?(challenge.demoCode?'아래에 표시된 데모 인증번호로 시연을 계속하세요.':'이메일로 받은 6자리 번호를 입력하면 로그인이 완료됩니다.'):'학생과 대학 담당자 모두 학교 이메일로 로그인하면 등록된 계정 유형에 맞는 화면으로 이동해요.'}</p>
-      {c?.demoAccounts&&<aside className="institution-notice"><strong>로컬 데모 로그인</strong><p>실제 메일 발송·이메일 소유권 인증 없이 합성 계정으로 시연합니다. 인증번호는 이 화면에 표시됩니다.</p></aside>}
+      {c?.demoAccounts&&<aside className="institution-notice"><strong>합성 계정 데모</strong><p>인증번호는 이 화면에 표시됩니다. 시연용 정보만 입력해 주세요.</p></aside>}
       <LoadFeedback state={state}/><p role="status" className="help">{notice}</p>
       {c&&(!c.registrationAvailable?<div className="setup-state"><h3>운영 준비 중입니다</h3><p>학교 설정과 개인정보 안내·출시 검증을 마친 뒤 인증을 시작할 수 있습니다.</p><a className="text-link" href="/privacy">개인정보 처리 안내 <span aria-hidden="true">→</span></a></div>:<>
         {!challenge?<Form successMessage="" submit={async f=>{await issue(String(f.get('email')));}} label="인증번호 받기">

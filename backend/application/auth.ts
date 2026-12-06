@@ -8,7 +8,9 @@ import {normalizeEmail} from '../domain/email';
 export {normalizeEmail} from '../domain/email';
 export async function session(db:DB,rawToken:string) {
   if(!rawToken) return null;
-  return (await db.auth.findSession([db.runtime.security.hash(rawToken)])).rows[0]??null;
+  const account=(await db.auth.findSession([db.runtime.security.hash(rawToken)])).rows[0];
+  if(!account||db.runtime.demoEnabled!==(account.privacy_version===demoPrivacyVersion)) return null;
+  return account;
 }
 async function limit(db:DB,kind:string,key:string,max:number,gap:number) {
   const keyHash=db.runtime.security.hmac(`${kind}:${key}`);
@@ -42,6 +44,9 @@ export async function login(db:DB,input:{challengeId:string,code:string,privacyV
   }
   const c=await settings(db);
   requireThat(c && input.privacyVersion===c.privacy_version,409,'PRIVACY_VERSION_CHANGED');
+  if(db.runtime.demoEnabled||c.privacy_version===demoPrivacyVersion) {
+    requireThat(db.runtime.demoEnabled&&c.privacy_version===demoPrivacyVersion&&demoAccounts.some(account=>account.email===otp.email),503,'REGISTRATION_UNAVAILABLE');
+  }
   let user=(await db.auth.findUserByEmail([otp.email])).rows[0];
   if(!user) {
     requireThat(await registrationReady(db,c),503,'REGISTRATION_UNAVAILABLE');

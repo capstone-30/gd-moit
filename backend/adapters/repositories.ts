@@ -52,7 +52,7 @@ export function repositories(client:Pick<PoolClient,'query'>,runtime:Runtime):DB
   demo:{
     getDemoSettings:()=>client.query('SELECT privacy_version,school_id FROM app_settings WHERE id=1'),
     hasSchools:()=>client.query('SELECT 1 FROM schools LIMIT 1'),
-    createDemoSchool:()=>client.query("INSERT INTO schools(name,timezone) VALUES('tukorea.ac.kr · 로컬 데모','Asia/Seoul') RETURNING id"),
+    createDemoSchool:()=>client.query("INSERT INTO schools(name,timezone) VALUES('tukorea.ac.kr · 합성 계정 데모','Asia/Seoul') RETURNING id"),
     createDemoDomain:values=>client.query("INSERT INTO school_domains(domain,school_id) VALUES('tukorea.ac.kr',$1)",values),
     createDemoTerm:values=>client.query("INSERT INTO terms(school_id,name,starts_on,ends_on) VALUES($1,'합성 데모 학기',current_date-1,current_date+90) RETURNING id",values),
     createDemoSettings:values=>client.query("INSERT INTO app_settings(id,school_id,current_term_id,service_ends_on,privacy_version,privacy_notice) VALUES(1,$1,$2,current_date+90,$3,$4)",values),

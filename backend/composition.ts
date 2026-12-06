@@ -5,7 +5,7 @@ import * as security from './adapters/security';
 import {sendOtp as sendMail} from './adapters/mail';
 import {sendOtp as deliverOtp,deliverDeletions as drainDeletions} from './application/delivery';
 import {randomInt,randomUUID} from 'node:crypto';
-import {demoEnabled} from './domain/demo';
+import {demoEnabled,demoMode} from './domain/demo';
 import {sendDeletions} from './adapters/deletions';
 import {createHandler} from './adapters/http/api';
 import {createRunyourWriter} from './adapters/runyour';
@@ -20,7 +20,7 @@ export function transaction<T>(work:(db:DB)=>Promise<T>,write=true):Promise<T> {
   return postgresTransaction(client=>work(repositories(client,runtime)),write);
 }
 export const sendOtp=(challenge:Parameters<typeof sendMail>[0])=>deliverOtp(transaction,sendMail,challenge);
-export const deliverDeletions=()=>drainDeletions(transaction,sendDeletions);
-const writingProvider=createRunyourWriter(()=>process.env.RUNYOUR_API_KEY);
+export const deliverDeletions=()=>demoMode(process.env)==='staging'?Promise.resolve(0):drainDeletions(transaction,sendDeletions);
+const writingProvider=createRunyourWriter(()=>demoMode(process.env)==='local'?process.env.RUNYOUR_API_KEY:undefined);
 export const handle=createHandler({transaction,sendOtp,deliverDeletions,writingProvider});
 export const currentSession=(raw:string)=>transaction(db=>session(db,raw),false);

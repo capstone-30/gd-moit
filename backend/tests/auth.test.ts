@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {login} from '../application/auth';
+import {login,session} from '../application/auth';
+import {demoAccounts,demoPrivacyVersion} from '../application/demo';
 import type {DB} from '../application/ports';
 
 test('OTP는 재입력 가능한 오류와 만료·폐기를 구분하고 삭제/시도를 보존한다',async()=>{
@@ -21,4 +22,15 @@ test('OTP는 재입력 가능한 오류와 만료·폐기를 구분하고 삭제
     assert.equal(result.error?.status,401);assert.equal(result.error?.code,code);
     assert.deepEqual(calls,action?[action]:[]);
   }
+});
+
+test('데모를 끄면 발급된 합성 OTP와 세션을 사용할 수 없다',async()=>{
+  const account={privacy_version:demoPrivacyVersion};
+  const db={auth:{
+    findSession:async()=>({rows:[account]}),
+    lockChallenge:async()=>({rows:[{id:'challenge',email:demoAccounts[0].email,expires_at:new Date(2000)}]}),
+  },configuration:{getSettings:async()=>({rows:[account]})},
+  runtime:{demoEnabled:false,now:()=>1000,security:{hash:()=>'',hmac:()=>'',equal:()=>true}}} as unknown as DB;
+  await assert.rejects(login(db,{challengeId:'challenge',code:'000000',privacyVersion:demoPrivacyVersion}),{code:'REGISTRATION_UNAVAILABLE'});
+  assert.equal(await session(db,'synthetic-session'),null);
 });

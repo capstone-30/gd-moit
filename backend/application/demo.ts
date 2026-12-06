@@ -24,13 +24,13 @@ export {demoEnabled} from '../domain/demo';
 export async function seedDemo(db:DB) {
   requireThat(db.runtime.demoEnabled,400,'INVALID_INPUT');
   const existing=(await db.demo.getDemoSettings()).rows[0];
-  requireThat(existing?.privacy_version===demoPrivacyVersion||!(await db.demo.hasSchools()).rowCount,409,'STATE_CONFLICT');
+  requireThat(existing?existing.privacy_version===demoPrivacyVersion:!(await db.demo.hasSchools()).rowCount,409,'STATE_CONFLICT');
   let school=existing?.school_id;
   if(!existing) {
     school=(await db.demo.createDemoSchool()).rows[0].id;
     await db.demo.createDemoDomain([school]);
     const term=(await db.demo.createDemoTerm([school])).rows[0].id;
-    const notice=Object.fromEntries(privacyKeys.map(key=>[key,'로컬 합성 데이터 시연용입니다. 실제 운영 고지가 아닙니다. 실제 메일은 발송하지 않습니다.']));
+    const notice=Object.fromEntries(privacyKeys.map(key=>[key,'합성 데이터 시연용 설정입니다. 화면에 인증번호를 표시합니다.']));
     await db.demo.createDemoSettings([school,term,demoPrivacyVersion,JSON.stringify(notice)]);
   }
   await db.demo.renameLegacyDemoPlace([school,['TIP','합성 데모 공간 · 실제 장소 아님'],demoPlaces[0]]);

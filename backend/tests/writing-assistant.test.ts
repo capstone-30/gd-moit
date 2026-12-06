@@ -3,7 +3,7 @@ import test from 'node:test';
 import {createHandler} from '../adapters/http/api';
 import {createRunyourWriter} from '../adapters/runyour';
 import {csrfFor,hash} from '../adapters/security';
-import {demoAccounts} from '../application/demo';
+import {demoAccounts,demoPrivacyVersion} from '../application/demo';
 import type {DB} from '../application/ports';
 import type {WritingPrompt} from '../application/writing-assistant';
 
@@ -12,7 +12,7 @@ test('합성 참여자만 동의 후 작성 지원을 호출하고 외부로 보
   process.env.APP_ORIGIN=origin;
   process.env.AUTH_SECRET='synthetic-secret-for-writing-assistant-test';
   const demoEmail: string=demoAccounts.find(account=>account.role==='student')!.email;
-  const actor={id:'student',school_id:'school',role:'student',email:demoEmail};
+  const actor={id:'student',school_id:'school',role:'student',email:demoEmail,privacy_version:demoPrivacyVersion};
   const meeting={topic:'종이 다리 만들기',type:'reflection',place_name:'외부 전송 제외 장소'};
   const runtime={demoEnabled:true,security:{hash}};
   let member=true,ready=true,inTransaction=false;
@@ -54,7 +54,7 @@ test('합성 참여자만 동의 후 작성 지원을 호출하고 외부로 보
   assert.equal((await call(questions)).status,403);
   member=true;
   runtime.demoEnabled=false;
-  assert.equal((await call(questions)).status,404);
+  assert.equal((await call(questions)).status,401);
   runtime.demoEnabled=true;
   ready=false;
   assert.equal((await call(questions)).status,404);
