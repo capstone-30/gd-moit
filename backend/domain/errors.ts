@@ -14,5 +14,6 @@ export const messages:Record<string,string> = {
   SLOT_NOT_ALLOWED:'설정된 교시를 선택해주세요.', DATE_OUT_OF_RANGE:'날짜와 교시를 확인해주세요.', NO_INTERSECTION:'가능 시간 교집합이 없습니다.',
   INTERSECTION_EXISTS:'교집합에서 시간을 확정해주세요.', TOO_FEW_MEMBERS:'참여자가 2명 이상 필요합니다.', TWO_PERSON_ACK_REQUIRED:'2인 모임 선택을 확인해주세요.',
   PAYLOAD_TOO_LARGE:'요청 크기가 너무 큽니다.', RATE_LIMITED:'잠시 후 다시 요청해주세요.', PRIVACY_VERSION_CHANGED:'개인정보 안내를 다시 확인해주세요.',
+  WRITING_EMAIL:'AI에 보낼 내용에서 이메일 주소를 빼주세요.', WRITING_UNAVAILABLE:'AI 답변을 받지 못했습니다. 입력을 유지하고 다시 시도해주세요.',
   REGISTRATION_UNAVAILABLE:'운영 준비 전에는 가입할 수 없습니다.', MAIL_UNAVAILABLE:'메일 발송에 실패했습니다.', RETRYABLE_CONFLICT:'다시 시도해주세요.', INTERNAL_ERROR:'처리에 실패했습니다. 다시 시도해주세요.',
 };

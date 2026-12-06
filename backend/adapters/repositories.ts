@@ -56,15 +56,19 @@ export function repositories(client:Pick<PoolClient,'query'>,runtime:Runtime):DB
     createDemoDomain:values=>client.query("INSERT INTO school_domains(domain,school_id) VALUES('tukorea.ac.kr',$1)",values),
     createDemoTerm:values=>client.query("INSERT INTO terms(school_id,name,starts_on,ends_on) VALUES($1,'합성 데모 학기',current_date-1,current_date+90) RETURNING id",values),
     createDemoSettings:values=>client.query("INSERT INTO app_settings(id,school_id,current_term_id,service_ends_on,privacy_version,privacy_notice) VALUES(1,$1,$2,current_date+90,$3,$4)",values),
-    renameLegacyDemoPlace:values=>client.query("UPDATE places SET name='TIP' WHERE school_id=$1 AND name='합성 데모 공간 · 실제 장소 아님'",values),
+    renameLegacyDemoPlace:values=>client.query(`UPDATE places SET name=$3 WHERE id=(
+      SELECT id FROM places WHERE school_id=$1 AND name=ANY($2::text[])
+      AND NOT EXISTS(SELECT 1 FROM places WHERE school_id=$1 AND name=$3)
+      ORDER BY array_position($2::text[],name),id LIMIT 1)`,values),
     createDemoPlaces:values=>client.query(`INSERT INTO places(school_id,name)
     SELECT $1,name FROM unnest($2::text[]) AS name
     WHERE NOT EXISTS(SELECT 1 FROM places WHERE school_id=$1 AND places.name=name.name)`,values),
     activateDemoPlaces:values=>client.query('UPDATE places SET active=(name=ANY($2::text[])) WHERE school_id=$1',values),
-    upsertDemoSlots:()=>client.query(`INSERT INTO term_slots(term_id,slot_code,starts_at,ends_at)
-    SELECT current_term_id,day*100+period,make_time(8+period,30,0),make_time(9+period,20,0)
-    FROM app_settings CROSS JOIN generate_series(1,5) AS day CROSS JOIN generate_series(1,12) AS period WHERE id=1
-    ON CONFLICT(term_id,slot_code) DO UPDATE SET starts_at=EXCLUDED.starts_at,ends_at=EXCLUDED.ends_at`),
+    upsertDemoSlots:values=>client.query(`INSERT INTO term_slots(term_id,slot_code,starts_at,ends_at)
+    SELECT current_term_id,day*100+period,(hours->>0)::time,(hours->>1)::time
+    FROM app_settings CROSS JOIN generate_series(1,5) AS day
+    CROSS JOIN jsonb_array_elements($1::jsonb) WITH ORDINALITY AS periods(hours,period) WHERE id=1
+    ON CONFLICT(term_id,slot_code) DO UPDATE SET starts_at=EXCLUDED.starts_at,ends_at=EXCLUDED.ends_at`,values),
     createDemoUser:values=>client.query('INSERT INTO users(school_id,email,role,privacy_version,privacy_acknowledged_at) VALUES($1,$2,$3,$4,now()) ON CONFLICT(email) DO NOTHING',values),
     refreshDemoTerm:()=>client.query(`WITH refreshed AS (
       UPDATE terms t SET starts_on=least(t.starts_on,current_date-7),ends_on=greatest(t.ends_on,current_date+90)

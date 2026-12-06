@@ -49,7 +49,7 @@ export type DB={runtime:Runtime;
   renameLegacyDemoPlace(values:unknown[]):Promise<Records>;
   createDemoPlaces(values:unknown[]):Promise<Records>;
   activateDemoPlaces(values:unknown[]):Promise<Records>;
-  upsertDemoSlots():Promise<Records>;
+  upsertDemoSlots(values:unknown[]):Promise<Records>;
   createDemoUser(values:unknown[]):Promise<Records>;
   refreshDemoTerm():Promise<Records>;
   listDemoMeetings(values:unknown[]):Promise<Records>;

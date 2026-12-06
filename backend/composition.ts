@@ -8,6 +8,7 @@ import {randomInt,randomUUID} from 'node:crypto';
 import {demoEnabled} from './domain/demo';
 import {sendDeletions} from './adapters/deletions';
 import {createHandler} from './adapters/http/api';
+import {createRunyourWriter} from './adapters/runyour';
 import {session} from './application/auth';
 import type {DB} from './application/ports';
 
@@ -20,5 +21,6 @@ export function transaction<T>(work:(db:DB)=>Promise<T>,write=true):Promise<T> {
 }
 export const sendOtp=(challenge:Parameters<typeof sendMail>[0])=>deliverOtp(transaction,sendMail,challenge);
 export const deliverDeletions=()=>drainDeletions(transaction,sendDeletions);
-export const handle=createHandler({transaction,sendOtp,deliverDeletions});
+const writingProvider=createRunyourWriter(()=>process.env.RUNYOUR_API_KEY);
+export const handle=createHandler({transaction,sendOtp,deliverDeletions,writingProvider});
 export const currentSession=(raw:string)=>transaction(db=>session(db,raw),false);

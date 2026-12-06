@@ -4,8 +4,21 @@ import {ApiError, requireThat} from '../../domain/errors';
 import {normalizeEmail} from '../../application/auth';
 import {meetingTypes} from '../../../shared/meeting-types';
 import {parseDate} from '../../../shared/date';
+import type {WritingRequest} from '../../application/writing-assistant';
 
 const maxBodyBytes = 16384;
+
+export function writingRequest(value:unknown):WritingRequest {
+  const v=object(value,['kind','acknowledged','notes']);
+  requireThat(v.acknowledged===true,400,'INVALID_INPUT');
+  if(v.kind==='questions') {
+    requireThat(v.notes===undefined,400,'INVALID_INPUT');
+    return {kind:'questions'};
+  }
+  requireThat(v.kind==='reflection',400,'INVALID_INPUT');
+  const notes=object(v.notes,['experience','learning','nextStep']);
+  return {kind:'reflection',notes:{experience:text(notes.experience,300),learning:text(notes.learning,300),nextStep:text(notes.nextStep,300)}};
+}
 
 export function hostedProject(value:unknown) {
   const v=object(value,['title','activityType']);

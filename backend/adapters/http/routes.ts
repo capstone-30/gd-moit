@@ -11,12 +11,13 @@ import * as meeting from '../../application/meetings';
 import * as safety from '../../application/safety';
 import * as lists from '../../application/lists';
 import * as hosted from '../../application/hosted-meetings';
+import {canUseWritingAssistant,prepareWritingPrompt,type WritingPrompt,type WritingProvider} from '../../application/writing-assistant';
 import type {ApiAction,HostedMeetingActions,MeetingActions} from '../../../shared/contracts';
 
-export type Result={data?:unknown,status?:number,headers?:Record<string,string>,cookies?:string[],nextCursor?:string|null,otp?:{id:string,email:string,code:string},error?:ApiError,csv?:string,actions?:MeetingActions|HostedMeetingActions};
-type Context={db:DB;request:Request;pattern:string;params:Record<string,string>;b:unknown;q:URLSearchParams;raw:string;actor:Awaited<ReturnType<typeof auth.session>>};
+export type Result={data?:unknown,status?:number,headers?:Record<string,string>,cookies?:string[],nextCursor?:string|null,otp?:{id:string,email:string,code:string},error?:ApiError,csv?:string,actions?:MeetingActions|HostedMeetingActions,writingPrompt?:WritingPrompt};
+type Context={db:DB;request:Request;pattern:string;params:Record<string,string>;b:unknown;q:URLSearchParams;raw:string;actor:Awaited<ReturnType<typeof auth.session>>;writingProvider?:WritingProvider};
 type Handler=(context:Context)=>Promise<Result>;
-export type RouteOptions={public?:boolean|string[];paginated?:boolean;filters?:string[];maxBodyBytes?:number;postStatus?:200|201|202;preconditions?:Partial<Record<string,'required'|'existing'>>;representationTag?:boolean;actions?:boolean;csv?:boolean;bodyless?:string[]};
+export type RouteOptions={public?:boolean|string[];paginated?:boolean;filters?:string[];maxBodyBytes?:number;postStatus?:200|201|202;preconditions?:Partial<Record<string,'required'|'existing'>>;representationTag?:boolean;actions?:boolean;csv?:boolean;bodyless?:string[];readOnly?:boolean};
 export function allowedMethods(methods:string) {
   const allowed=methods.split(' ');
   if(allowed.includes('GET')) allowed.push('HEAD');
@@ -28,7 +29,7 @@ function created(data:unknown,locations:string[],headers:Record<string,string>={
   return {data,status:201,headers:{...headers,Location:locations[0],...(locations.length>1?{Link:locations.map(href=>`<${href}>; rel="item"`).join(', ')}:{})}};
 }
 const noticePaths=(publication:Awaited<ReturnType<typeof hosted.publishNotice>>)=>publication.notices.map(n=>apiPath(`hosted-meetings/${n.meetingId}/notices/${n.id}`));
-function meetingActions(data:Awaited<ReturnType<typeof meeting.detail>>,actor:NonNullable<Context['actor']>):MeetingActions {
+function meetingActions(data:Awaited<ReturnType<typeof meeting.detail>>,actor:NonNullable<Context['actor']>,writingEnabled:boolean):MeetingActions {
   if(!('hostId' in data)) return {};
   const base=apiPath(`meetings/${data.id}`),host=data.hostId===actor.id;
   const action=(suffix:string,method:ApiAction['method']):ApiAction=>({href:base+suffix,method});
@@ -43,6 +44,7 @@ function meetingActions(data:Awaited<ReturnType<typeof meeting.detail>>,actor:No
   }
   actions.comments=action('/comments','GET');
   actions.addComment=action('/comments','POST');
+  if(writingEnabled) actions.writingDraft=action('/writing-drafts','POST');
   if(host) {
     actions.close=action('','DELETE');
     if(otherMembers.length) actions.host=action('/host','PUT');
@@ -174,11 +176,15 @@ export const routes:[string,string,Handler,RouteOptions?][] = [
     const data=await meeting.createMeeting(db,actor,input.meetingCreate(b));
     return created(data,[apiPath(`meetings/${data.id}`)],{'Meeting-Version':meeting.etag(data)});
   },{paginated:true,filters:['type','membership'],postStatus:201}],
-  ['meetings/:meetingId','GET DELETE',async({db,request,params,b,actor})=>{
+  ['meetings/:meetingId','GET DELETE',async({db,request,params,b,actor,writingProvider})=>{
     if(request.method==='DELETE') {empty(b);await meeting.closeMeeting(db,actor,params.meetingId);return {status:204};}
     const data=await meeting.detail(db,actor,params.meetingId);
-    return {data,actions:meetingActions(data,actor),headers:{'Meeting-Version':meeting.etag(data)}};
+    return {data,actions:meetingActions(data,actor,canUseWritingAssistant(db,actor,writingProvider)),headers:{'Meeting-Version':meeting.etag(data)}};
   },{representationTag:true,actions:true}],
+  ['meetings/:meetingId/writing-drafts','POST',async({db,params,b,actor,writingProvider})=>{
+    requireThat(canUseWritingAssistant(db,actor,writingProvider),404,'NOT_FOUND');
+    return {writingPrompt:await prepareWritingPrompt(db,actor,params.meetingId,input.writingRequest(b))};
+  },{readOnly:true,maxBodyBytes:4096}],
   ['meetings/:meetingId/host','PUT',async({db,request,params,b,actor})=>{
     const v=input.object(b,['userId']);const {data,etag}=await meeting.transferHost(db,actor,params.meetingId,input.uuid(v.userId),request.headers.get('if-match'));return {data,headers:{'Meeting-Version':etag}};
   },{preconditions:{PUT:'required'}}],

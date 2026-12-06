@@ -9,6 +9,7 @@ import * as input from './input';
 import * as auth from '../../application/auth';
 import {demoEnabled} from '../../application/demo';
 import {allowedMethods,isPublicMethod,routes,type Result} from './routes';
+import type {WritingProvider} from '../../application/writing-assistant';
 
 function queryOnly(q:URLSearchParams,keys:string[]) {requireThat([...q.keys()].every(k=>keys.includes(k)) && keys.every(k=>q.getAll(k).length<=1),400,'INVALID_INPUT');}
 function selectRoute(path:string) {
@@ -22,7 +23,7 @@ function selectRoute(path:string) {
   }
   throw new ApiError(404,'NOT_FOUND');
 }
-async function execute(db:DB,request:Request,route:ReturnType<typeof selectRoute>,b:unknown):Promise<Result> {
+async function execute(db:DB,request:Request,route:ReturnType<typeof selectRoute>,b:unknown,writingProvider?:WritingProvider):Promise<Result> {
   const {pattern,params}=route,method=request.method,q=new URL(request.url).searchParams;
   const raw=cookie(request,'moit_session'),actor=await auth.session(db,raw);
   const isPublic=isPublicMethod(route.options,method);
@@ -33,9 +34,9 @@ async function execute(db:DB,request:Request,route:ReturnType<typeof selectRoute
   const paginated=method==='GET'&&route.options.paginated;
   const filters=route.options.filters??[];
   queryOnly(q,paginated?[...filters,'cursor','limit']:[]);
-  return route.run({db,request,pattern,params,b,q,raw,actor});
+  return route.run({db,request,pattern,params,b,q,raw,actor,writingProvider});
 }
-export function createHandler({transaction,sendOtp,deliverDeletions}:{transaction:Transaction;sendOtp:(challenge:{id:string,email:string,code:string})=>Promise<void>;deliverDeletions:()=>Promise<number>}) {
+export function createHandler({transaction,sendOtp,deliverDeletions,writingProvider}:{transaction:Transaction;sendOtp:(challenge:{id:string,email:string,code:string})=>Promise<void>;deliverDeletions:()=>Promise<number>;writingProvider?:WritingProvider}) {
 return async function handle(request:Request):Promise<Response> {
   const requestId=randomUUID(),head=request.method==='HEAD';
   const respond=(response:Response)=>head?new Response(null,{status:response.status,headers:response.headers}):response;
@@ -49,8 +50,9 @@ return async function handle(request:Request):Promise<Response> {
     if(!methods.includes(request.method)) return respond(new Response(null,{status:405,headers:allowed}));
     if(head) request=new Request(request,{method:'GET'});
     const parsed=request.method==='GET'?{}:await input.body(request,route.options.maxBodyBytes);
-    const result=await transaction(db=>execute(db,request,route,parsed),request.method!=='GET');
+    const result=await transaction(db=>execute(db,request,route,parsed,writingProvider),request.method!=='GET'&&!route.options.readOnly);
     if(result.error) throw result.error;
+    if(result.writingPrompt) result.data={text:await writingProvider!.generate(result.writingPrompt)};
     if(result.otp) {
       await sendOtp(result.otp);
       if(demoEnabled(process.env)) result.data={...(result.data as Record<string,unknown>),demoCode:result.otp.code};

@@ -108,19 +108,33 @@ test('실제 PostgreSQL REST 계약·동시성·삭제', {skip:!enabled}, async 
           (SELECT count(*)::integer FROM hosted_notices) AS notices,
           (SELECT count(*)::integer FROM activity_documents) AS documents`)).rows[0];
         const before=await counts();
-        assert.deepEqual(before,{meetings:5,comments:6,projects:4,hosted:5,notices:9,documents:3});
+        assert.deepEqual(before,{meetings:7,comments:6,projects:5,hosted:6,notices:11,documents:5});
+        assert.equal((await client.query('SELECT count(*)::integer AS n FROM term_slots')).rows[0].n,70);
         assert.equal((await client.query("SELECT count(*)::integer AS n FROM meetings WHERE state='confirmed' AND confirmation_source='intersection'")).rows[0].n,1);
         assert.equal((await client.query("SELECT count(*)::integer AS n FROM meetings WHERE type='reflection'")).rows[0].n,1);
+        const proposal=(await client.query(`SELECT m.state,p.status,count(a.user_id)::integer AS acceptances
+          FROM meetings m JOIN proposals p ON p.meeting_id=m.id
+          LEFT JOIN proposal_acceptances a ON a.proposal_id=p.id GROUP BY m.state,p.status`)).rows;
+        assert.deepEqual(proposal,[{state:'proposing',status:'pending',acceptances:1}]);
         const documents=(await client.query('SELECT activity_submitted,expenses_submitted,expenses FROM activity_documents')).rows;
-        assert.equal(documents.filter(d=>d.activity_submitted&&d.expenses_submitted).length,1);
+        assert.equal(documents.filter(d=>d.activity_submitted&&d.expenses_submitted).length,3);
+        assert.equal(documents.filter(d=>d.expenses_submitted&&d.expenses.length===0).length,2);
         assert.equal(documents.filter(d=>d.activity_submitted&&!d.expenses_submitted).length,2);
         assert.equal(documents.flatMap(d=>d.expenses).reduce((sum,e)=>sum+e.amount,0),3000);
         const staff=(await db.auth.findUserByEmail([demoAccounts[0].email])).rows[0];
         const student=(await db.auth.findUserByEmail([demoAccounts[1].email])).rows[0];
         await client.query("UPDATE availability SET slots='{}' WHERE user_id=$1",[student.id]);
         await client.query("UPDATE comments SET body='실습 중 수정한 내용'");
+        const {id:tipId}=(await client.query("UPDATE places SET name='TIP' WHERE name='기술혁신파크(TIP)' RETURNING id")).rows[0];
+        await client.query("UPDATE term_slots SET starts_at='17:30',ends_at='18:20' WHERE slot_code=109");
+        await client.query('DELETE FROM term_slots WHERE slot_code%100 IN (13,14)');
         await seedDemo(db);
         assert.deepEqual(await counts(),before);
+        assert.deepEqual((await client.query("SELECT id,name FROM places WHERE id=$1",[tipId])).rows,[{id:tipId,name:'기술혁신파크(TIP)'}]);
+        assert.deepEqual((await client.query('SELECT slot_code,starts_at,ends_at FROM term_slots WHERE slot_code IN (109,514) ORDER BY slot_code')).rows,[
+          {slot_code:109,starts_at:'17:25:00',ends_at:'18:15:00'},
+          {slot_code:514,starts_at:'21:40:00',ends_at:'22:30:00'},
+        ]);
         assert.deepEqual((await client.query('SELECT slots FROM availability WHERE user_id=$1',[student.id])).rows[0].slots,[]);
         assert.ok((await client.query('SELECT body FROM comments')).rows.every(c=>c.body==='실습 중 수정한 내용'));
         assert.equal(staff.role,'institution');

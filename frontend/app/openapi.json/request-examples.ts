@@ -18,6 +18,7 @@ export const requestExamples:Record<string,object>={
   'PUT meetings/:meetingId/confirmation':schedule,
   'POST meetings/:meetingId/proposals':schedule,
   'POST meetings/:meetingId/comments':{body:'모임 장소에 도착했습니다.'},
+  'POST meetings/:meetingId/writing-drafts':{kind:'questions',acknowledged:true},
   'PUT meetings/:meetingId/host':{userId},
   'POST reports':{targetType:'meeting',targetId:meetingId,reason:'합성 모임 신고 예시'},
   'POST hosted-projects':{title:'예시 프로젝트',activityType:'general'},
