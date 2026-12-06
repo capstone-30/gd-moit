@@ -6,14 +6,13 @@ import {documentsComplete,type DocumentsInput,type DocumentRequirements} from '.
 import {useCallback,useState} from 'react';
 import {api,RequestError,cursorQuery} from './api';
 import {loadAccountContext,useData,useApiData,usePages,usePaginatedData} from './data';
-import {PageButtons,Heading,LoadFeedback} from './client';
+import {PageButtons,Heading,LoadFeedback,PageBackLink} from './client';
 import {Form} from './form';
 import {slotLabel} from '../../../shared/slots';
 import {type ApiAction,type Config,type HostedMeetingActions,type Me} from '../../../shared/contracts';
 import {dateRange,schoolDate,formatTimestamp} from './calendar';
 import {DateSlotFields} from './date-slot-fields';
 import {MeetingCardFrame} from './meeting-card';
-import {useBackLink} from './site-header';
 
 type Documents=DocumentsInput&{activitySubmitted:boolean;expensesSubmitted:boolean;submittedAt:string;updatedAt:string;etag:string};
 type HostedProject={activityType:HostedActivityType;id:string;title:string;meetingCount:number;expiresAt:string};
@@ -50,8 +49,8 @@ export function HostedProjectMeetings({projectId}:{projectId?:string}) {
   function created(count:number) {
     setEditor(null);setMessage(`${count}개 모임을 등록했습니다.`);resetPages();state.reload();
   }
-  return <div className="hosted-manager"><Heading title={project?.title??(projectId?'프로젝트 모임':'전체 모임')} description="모임을 구성하고, 공지와 제출 서류를 관리하세요.">{project&&<div className="management-actions"><ProjectTitleEditor project={project} reload={projectState.reload}/><DeleteHostedProject project={project}/></div>}</Heading>
-    {projectId&&<LoadFeedback state={projectState} recovery={{href:base(true),label:"프로젝트 목록으로 돌아가기"}}/>}
+  return <div className="hosted-manager"><PageBackLink href={base(true)}>프로젝트 관리로 돌아가기</PageBackLink><Heading title={project?.title??(projectId?'프로젝트 모임':'전체 모임')} description="모임을 구성하고, 공지와 제출 서류를 관리하세요.">{project&&<div className="management-actions"><ProjectTitleEditor project={project} reload={projectState.reload}/><DeleteHostedProject project={project}/></div>}</Heading>
+    {projectId&&<LoadFeedback state={projectState}/>}
     <div>
       <section className="project-content" aria-label="프로젝트 모임 관리" aria-busy={state.loading}>
         {projectId&&<ProjectNotices timezone={timezone} projectId={projectId} revision={noticeRevision} onChanged={state.reload} onCreate={()=>setEditor('notice')}/>}
@@ -250,8 +249,9 @@ export function HostedMeetingDetail({id,institution=false}:{id:string;institutio
   },[id,institution]);
   const state=useData(load),d=state.data;
   const projectId=institution?d?.m.projectId:undefined;
-  useBackLink(projectId?{href:projectPath(projectId),label:'프로젝트로 돌아가기'}:null);
-  return <><LoadFeedback state={state} recovery={{href:institution?(projectId?projectPath(projectId):base(true)):"/meetings/manage",label:"모임 목록으로 돌아가기"}}/>{d&&<>
+  const backHref=projectId?projectPath(projectId):institution?base(true):'/meetings/manage';
+  const backLabel=projectId?'프로젝트로 돌아가기':institution?'프로젝트 관리로 돌아가기':'모임 관리로 돌아가기';
+  return <><PageBackLink href={backHref}>{backLabel}</PageBackLink><LoadFeedback state={state}/>{d&&<>
     <Heading title={d.m.title} description={`${scheduleLabel(d.m)} · ${d.m.place??'장소 미정'}`}>{d.actions?.close&&<div className="management-actions"><DeleteHostedMeeting action={d.actions.close} projectId={d.m.projectId}/></div>}</Heading>
     <section className="time-banner"><span className="badge">대학 주관</span><h2>활동 안내</h2>{d.m.projectTitle&&<p>프로젝트: {d.m.projectTitle}</p>}<p>학생 {d.m.memberCount}/{d.m.capacity}명 · 자료 보관 만료: {formatTimestamp(d.m.expiresAt,d.c?.school?.timezone??'UTC')}</p><p className="help">활동 서류는 제출한 본인과 주관 담당자만 확인합니다. 연락처·계좌번호 등 불필요한 개인정보를 작성하지 마세요.</p>{d.m.activityType&&d.m.activityType!=='general'&&<Popup title="활동 참고 포스터" trigger="참고 포스터 보기"><HostedActivityPoster type={d.m.activityType}/><p className="help">참고 포스터입니다. 실제 일정·장소는 위 활동 안내를 확인하세요. 앱에서는 지원금 지급·정산을 제공하지 않습니다.</p></Popup>}</section>
     {d.actions&&<Notices timezone={d.c?.school?.timezone??'UTC'} id={id} read={d.actions.notices} publish={d.actions.publishNotice} institution={institution} members={'members' in d.m?d.m.members:undefined} reload={state.reload}/>}

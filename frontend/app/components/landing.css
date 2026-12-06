@@ -1,6 +1,6 @@
 /* Hallmark · macrostructure: Split Studio · genre: modern-minimal · theme: existing Moit Cobalt
  * audience: campus students and staff · use: school-email login · tone: calm and friendly
- * nav: existing centered wordmark · footer: existing statement · motion: existing press feedback
+ * footer: existing statement · motion: existing press feedback
  * Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V4 */
 .landing { display: grid; gap: var(--space-3xl); padding-block: var(--space-xl); }
 .landing-intro { display: grid; gap: var(--space-2xl); align-items: center; }

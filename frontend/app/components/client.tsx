@@ -41,4 +41,7 @@ export function PageButtons({pages,setPages,nextCursor,labels=['이전','다음'
 export function ProfileText({profile}:{profile:Profile}){return <span className="muted">{[profile.department,profile.entryYear?`${profile.entryYear}학번`:null,...profile.interests].filter(Boolean).join(' · ')||'선택 프로필 없음'}</span>;}
 // 가능 시간을 등록하지 않으면 시간 겹침·교집합 계산에 내 시간이 빠지므로 모임 탐색·참여 전에 등록을 안내한다.
 export function AvailabilityReminder({children}:{children:ReactNode}){return <aside className="institution-notice availability-reminder" aria-label="가능 시간 등록 안내"><strong>아직 가능 시간을 등록하지 않았어요</strong><p>{children} <a className="text-link" href="/profile#availability">가능 시간 등록</a></p></aside>;}
+export function PageBackLink({href,children}:{href:string;children:ReactNode}) {
+  return <a className="text-link page-back" href={href}><span aria-hidden="true">←</span>{children}</a>;
+}
 export function Heading({title,description,children}:{title:string,description?:string,children?:ReactNode}){return <div className="page-heading"><div><h1>{title}</h1>{description&&<p className="lede">{description}</p>}</div>{children}</div>;}
