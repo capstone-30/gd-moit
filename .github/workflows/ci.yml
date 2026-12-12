@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:16
+        image: postgres:18.7
         env:
           POSTGRES_USER: moit
           POSTGRES_PASSWORD: synthetic-ci-password
@@ -34,14 +34,15 @@ jobs:
       DATABASE_URL: postgresql://moit:synthetic-ci-password@localhost:5432/moit_test
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
-          cache: npm
-      - run: npm ci
-      - run: npm run db:migrate
-      - run: npm test
-      - run: npm run build
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run db:migrate
+      - run: pnpm test
+      - run: pnpm run build

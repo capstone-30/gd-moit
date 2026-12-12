@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readdir,readFile} from 'node:fs/promises';
 import {resolve,dirname,relative,sep} from 'node:path';
-import ts from 'typescript';
+import {parseSync} from 'oxc-parser';
 import {sendOtp,deliverDeletions} from '../application/delivery';
 import {changeAccountRole} from '../application/operations';
 import type {DB,Transaction} from '../application/ports';
@@ -47,28 +47,48 @@ async function files(directory:string):Promise<string[]> {
 test('domain/application은 외부 런타임·어댑터·SQL에 의존하지 않는다',async()=>{
   for(const layer of ['domain','application']) {
     for(const file of await files(resolve(root,'backend',layer))) {
-      const source=await readFile(file,'utf8'),ast=ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true);
+      const source=await readFile(file,'utf8');
+      const parsed=parseSync(file,source);
+      assert.equal(parsed.errors.length,0,`${file}: parse error`);
       const allowed=layer==='domain'?['backend/domain/','shared/']:['backend/domain/','backend/application/','shared/'];
-      function inspect(node:ts.Node) {
-        if((ts.isImportDeclaration(node)||ts.isExportDeclaration(node))&&node.moduleSpecifier) {
-          assert.ok(ts.isStringLiteral(node.moduleSpecifier));
-          const specifier=node.moduleSpecifier.text;
-          assert.ok(specifier.startsWith('.'),`${file}: external dependency ${specifier}`);
-          // 허용 접두어는 '/' 기준이므로 Windows 경로 구분자도 '/'로 맞춘다(macOS·Linux에서는 변화 없음).
-          const target=relative(root,resolve(dirname(file),specifier)).split(sep).join('/');
-          assert.ok(allowed.some(prefix=>target.startsWith(prefix)),`${file}: forbidden dependency ${target}`);
+      function inspect(node:unknown) {
+        if(!node||typeof node!=='object') return;
+        if(Array.isArray(node)) {for(const child of node) inspect(child); return;}
+        const record=node as Record<string,unknown>;
+        const type=record.type;
+        if(type==='ImportDeclaration'||type==='ExportNamedDeclaration'||type==='ExportAllDeclaration') {
+          const mod=record.source as {type?:string;value?:unknown}|null|undefined;
+          if(mod) {
+            assert.equal(typeof mod.value,'string');
+            const specifier=mod.value as string;
+            assert.ok(specifier.startsWith('.'),`${file}: external dependency ${specifier}`);
+            // 허용 접두어는 '/' 기준이므로 Windows 경로 구분자도 '/'로 맞춘다(macOS·Linux에서는 변화 없음).
+            const target=relative(root,resolve(dirname(file),specifier)).split(sep).join('/');
+            assert.ok(allowed.some(prefix=>target.startsWith(prefix)),`${file}: forbidden dependency ${target}`);
+          }
         }
-        if(ts.isCallExpression(node)) {
-          assert.notEqual(node.expression.kind,ts.SyntaxKind.ImportKeyword,`${file}: dynamic dependency`);
-          assert.ok(!/^(fetch|require)$|\.query$/.test(node.expression.getText(ast)),`${file}: direct I/O`);
+        if(type==='ImportExpression') {
+          assert.fail(`${file}: dynamic dependency`);
         }
-        if(ts.isPropertyAccessExpression(node)) assert.notEqual(node.expression.getText(ast),'process',`${file}: process dependency`);
-        if(ts.isStringLiteral(node)||ts.isNoSubstitutionTemplateLiteral(node)||ts.isTemplateHead(node)) {
-          assert.ok(!/\b(SELECT\s+.+\s+FROM|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b/is.test(node.text),`${file}: SQL belongs in an adapter`);
+        if(type==='CallExpression') {
+          const callee=record.callee as {start:number;end:number};
+          const calleeText=source.slice(callee.start,callee.end);
+          assert.ok(!/^(fetch|require)$|\.query$/.test(calleeText),`${file}: direct I/O`);
         }
-        ts.forEachChild(node,inspect);
+        if(type==='MemberExpression') {
+          const object=record.object as {start:number;end:number};
+          assert.notEqual(source.slice(object.start,object.end),'process',`${file}: process dependency`);
+        }
+        if(type==='Literal'&&typeof record.value==='string') {
+          assert.ok(!/\b(SELECT\s+.+\s+FROM|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b/is.test(record.value),`${file}: SQL belongs in an adapter`);
+        }
+        if(type==='TemplateElement') {
+          const raw=(record.value as {raw?:string}|undefined)?.raw??'';
+          assert.ok(!/\b(SELECT\s+.+\s+FROM|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b/is.test(raw),`${file}: SQL belongs in an adapter`);
+        }
+        for(const value of Object.values(record)) inspect(value);
       }
-      inspect(ast);
+      inspect(parsed.program);
     }
   }
 });
