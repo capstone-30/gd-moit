@@ -33,6 +33,10 @@ Next.js에서 화면과 API를 제공하며, 이메일 인증에는 SMTP를 사�
 
 저장소 루트에서 `mise install`과 `mise run setup`을 순서대로 실행합니다. [작업 목록](mise.toml)은 `mise tasks`로 확인하고 기본 검사는 `mise run check`로 실행합니다. 전용 테스트 DB에 마이그레이션을 적용한 뒤 검사합니다.
 
+### 작업 관리
+
+저장소 루트에서 `mise run backlog browser`로 보드를 엽니다. 준비 사항과 작업 등록·공유 방법은 [Backlog.md 작업 관리 안내](backlog/README.md)를 참고하세요.
+
 ### 사전 요구사항
 
 [mise.toml](mise.toml)의 Node.js와 [package.json](package.json)의 pnpm, PostgreSQL을 준비합니다. 로컬 데모에는 이름이 `_demo`로 끝나는 별도 DB를 사용합니다.
