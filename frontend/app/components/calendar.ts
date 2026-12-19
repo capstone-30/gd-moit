@@ -18,10 +18,17 @@ export function schoolDate(timezone: string, now = new Date()) {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+// Intl.DateTimeFormat 생성 비용이 커서 코멘트·공지 목록을 그릴 때마다 만들지 않고 시간대별로 재사용한다.
+const timestampFormats = new Map<string, Intl.DateTimeFormat>();
 export function formatTimestamp(value: string, timezone: string) {
-  return new Intl.DateTimeFormat("ko-KR", {
-    timeZone: timezone,
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
+  let format = timestampFormats.get(timezone);
+  if (!format) {
+    format = new Intl.DateTimeFormat("ko-KR", {
+      timeZone: timezone,
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+    timestampFormats.set(timezone, format);
+  }
+  return format.format(new Date(value));
 }

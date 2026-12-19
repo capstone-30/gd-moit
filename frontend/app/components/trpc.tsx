@@ -35,7 +35,9 @@ export function QueryProvider({ children }: { children: ReactNode }) {
       new QueryClient({
         defaultOptions: {
           queries: {
-            gcTime: 0,
+            // 화면을 옮겼다 돌아오면 마지막 결과를 먼저 보여 주고 백그라운드에서 다시 조회한다.
+            // 계정이 바뀌면 레이아웃이 QueryProvider를 새로 만들어 캐시도 함께 비운다.
+            gcTime: 5 * 60 * 1000,
             retry: false,
             refetchOnWindowFocus: false,
             refetchOnReconnect: false,

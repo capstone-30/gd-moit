@@ -1,6 +1,7 @@
 "use client";
 import { usePathname } from "next/navigation";
 import { accountHome } from "../../../shared/account";
+import AppLink from "./app-link";
 
 export function navigationLinks(pathname: string, institution: boolean) {
   const links = institution
@@ -86,7 +87,7 @@ export default function Navigation({
       <div className="bottom-navigation-inner">
         {navigationLinks(pathname, institution).map(
           ({ href, label, icon, active }) => (
-            <a
+            <AppLink
               key={href}
               href={href}
               aria-label={label}
@@ -113,7 +114,7 @@ export default function Navigation({
                       : label}
                 </span>
               )}
-            </a>
+            </AppLink>
           ),
         )}
       </div>
