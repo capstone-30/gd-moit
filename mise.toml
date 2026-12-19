@@ -30,3 +30,7 @@ run = "uv run --isolated python .github/scripts/check_docs.py"
 [tasks.check]
 description = "기본 검사"
 run = [{ task = "lint" }, { task = "typecheck" }, { task = "test" }, { task = "docs" }]
+
+[tasks.backlog]
+description = "Backlog.md 작업 관리"
+run = "pnpm exec backlog"

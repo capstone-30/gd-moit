@@ -1,6 +1,6 @@
 # 모잇 문서
 
-[프로젝트 소개](../README.md) · [작업 지침](../AGENTS.md)
+[프로젝트 소개](../README.md) · [작업 지침](../AGENTS.md) · [작업 관리](../backlog/README.md)
 
 ## 문서 분류 기준
 
