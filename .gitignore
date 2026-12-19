@@ -25,7 +25,6 @@ npm-debug.log*
 .env
 .env.*
 !.env.example
-/backend/bruno/environments/*.local.bru
 
 # Local tools
 /.hallmark/

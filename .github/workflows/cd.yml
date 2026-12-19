@@ -37,26 +37,27 @@ jobs:
     env:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
       - id: meta
         run: echo "release=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
-          node-version: '22'
-          cache: npm
+          node-version-file: mise.toml
+          cache: pnpm
       # 운영 서버의 마이그레이션·보존 작업이 tsx로 실행되므로 devDependencies까지 포함한다.
-      - run: npm ci
-      - run: npm run build
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
       - id: pack
         run: |
           echo "${{ steps.meta.outputs.release }}" > RELEASE
           tar --create --gzip --file "${RUNNER_TEMP}/release.tar.gz" \
             --exclude=./.git --exclude=./.github --exclude=./docs \
             --exclude=./frontend/.next/cache --exclude='./frontend/.env*' \
-            --exclude=./frontend/tests --exclude=./backend/tests --exclude=./backend/bruno \
+            --exclude=./frontend/tests --exclude=./backend/tests \
             .
           echo "sha256=$(sha256sum "${RUNNER_TEMP}/release.tar.gz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           du -h "${RUNNER_TEMP}/release.tar.gz"
