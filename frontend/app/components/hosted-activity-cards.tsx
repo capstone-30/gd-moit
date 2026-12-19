@@ -10,10 +10,14 @@ export function HostedActivityCover({ type }: { type: HostedActivityType }) {
   const activity = hostedActivities[type];
   return (
     <div className="project-card-cover">
-      {activity.poster ? (
+      {activity.preview ? (
+        // 카드와 상세에는 축소본을 쓰고, 원본은 "포스터 원본 보기" 링크에서만 내려받는다.
         <img
           loading="lazy"
-          src={activity.poster}
+          decoding="async"
+          src={activity.preview.small}
+          srcSet={`${activity.preview.small} 600w, ${activity.preview.large} ${activity.preview.largeWidth}w`}
+          sizes="(max-width: 30rem) 100vw, 30rem"
           alt={`${activity.label} 활동 안내 포스터`}
           width={600}
           height={850}

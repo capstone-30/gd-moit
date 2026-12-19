@@ -1,3 +1,4 @@
+import AppLink from "./app-link";
 export default function Landing() {
   return (
     <div className="landing">
@@ -13,9 +14,9 @@ export default function Landing() {
             가능한 시간을 등록하고 관심사가 맞는 동료를 만나보세요. 모임을 찾는
             일부터 함께할 시간을 정하는 일까지, 모잇에서 이어집니다.
           </p>
-          <a className="button primary" href="/login">
+          <AppLink className="button primary" href="/login">
             학교 이메일로 시작하기 <span aria-hidden="true">→</span>
-          </a>
+          </AppLink>
           <p className="help">
             학생과 대학 담당자 모두 같은 로그인으로 시작해요.
           </p>

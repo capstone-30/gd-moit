@@ -1,3 +1,4 @@
+import AppLink from "../components/app-link";
 import { Heading } from "../components/client";
 
 export default function InstitutionHome() {
@@ -16,9 +17,9 @@ export default function InstitutionHome() {
               시작하세요.
             </p>
           </div>
-          <a className="button primary" href="/institutions/projects/new">
+          <AppLink className="button primary" href="/institutions/projects/new">
             프로젝트 생성 <span aria-hidden="true">+</span>
-          </a>
+          </AppLink>
         </section>
         <section className="home-card home-start">
           <div>
@@ -27,9 +28,9 @@ export default function InstitutionHome() {
               프로젝트별로 모임과 학생을 구성하고 공지·제출 서류를 관리하세요.
             </p>
           </div>
-          <a className="button" href="/institutions/meetings">
+          <AppLink className="button" href="/institutions/meetings">
             프로젝트 관리 <span aria-hidden="true">→</span>
-          </a>
+          </AppLink>
         </section>
       </div>
       <section className="home-card home-start">
@@ -40,9 +41,9 @@ export default function InstitutionHome() {
             실제 ESG 평가나 환경 효과를 측정한 수치는 아닙니다.
           </p>
         </div>
-        <a className="text-link" href="/institutions/esg">
+        <AppLink className="text-link" href="/institutions/esg">
           ESG 성과 보기 <span aria-hidden="true">→</span>
-        </a>
+        </AppLink>
       </section>
     </div>
   );
