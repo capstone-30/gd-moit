@@ -1,11 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": [
-      "dom",
-      "dom.iterable",
-      "es2024"
-    ],
+    "lib": ["dom", "dom.iterable", "es2024"],
     "strict": true,
     "noEmit": true,
     "esModuleInterop": true,
@@ -31,7 +27,5 @@
     ".next/dev/types/**/*.ts",
     "../backend/**/*.ts"
   ],
-  "exclude": [
-    "../node_modules"
-  ]
+  "exclude": ["../node_modules"]
 }

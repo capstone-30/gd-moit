@@ -1,2 +1,2 @@
-import {Loading} from './components/client';
+import { Loading } from "./components/client";
 export default Loading;

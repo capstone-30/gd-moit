@@ -1,11 +1,37 @@
-import {run} from './run';
-import {transaction} from '../composition';
-import {seedDemo,demoEnabled} from '../application/demo';
-import {requireThat} from '../domain/errors';
-import {execFileSync} from 'node:child_process';
+import { execFileSync } from "node:child_process";
+import { pool } from "../adapters/db";
+import { seedDemo } from "../application/demo";
+import { transaction } from "../composition";
+import { demoMode } from "../domain/demo";
+import { requireThat } from "../domain/errors";
+import { run } from "./run";
 
-await run('DEMO_SETUP_FAILED',async()=>{
-  requireThat(demoEnabled(process.env),400,'INVALID_INPUT');
-  execFileSync(process.execPath,['--env-file-if-exists=frontend/.env.local','--conditions=react-server','--import','tsx','backend/scripts/migrate.ts'],{stdio:'inherit'});
+await run("DEMO_SETUP_FAILED", async () => {
+  const mode = demoMode(process.env);
+  requireThat(mode, 400, "INVALID_INPUT");
+  if (mode === "staging") {
+    requireThat(process.argv[2] === "--seed-only", 400, "INVALID_INPUT");
+    const {
+      rows: [target],
+    } = await pool.query("SELECT current_database() AS name");
+    requireThat(
+      target.name === new URL(process.env.DATABASE_URL!).pathname.slice(1),
+      400,
+      "INVALID_INPUT",
+    );
+  }
+  if (process.argv[2] !== "--seed-only") {
+    execFileSync(
+      process.execPath,
+      [
+        "--env-file-if-exists=frontend/.env.local",
+        "--conditions=react-server",
+        "--import",
+        "tsx",
+        "backend/scripts/migrate.ts",
+      ],
+      { stdio: "inherit" },
+    );
+  }
   await transaction(seedDemo);
 });

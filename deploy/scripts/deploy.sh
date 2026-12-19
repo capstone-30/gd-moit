@@ -23,7 +23,7 @@ INCOMING=/var/lib/moit-deploy/incoming/${RELEASE}
 ARCHIVE=${INCOMING}/${RELEASE}.tar.gz
 TARGET=${RELEASES}/${RELEASE}
 KEEP=${MOIT_KEEP_RELEASES:-5}
-HEALTH_URL=${MOIT_HEALTH_URL:-http://127.0.0.1:3000/api/v1/configuration}
+HEALTH_URL=${MOIT_HEALTH_URL:-http://127.0.0.1:3000/api/trpc/configuration}
 NODE=/usr/bin/node
 
 log() { printf '[deploy %s] %s\n' "$(date -u +%H:%M:%S)" "$*"; }
