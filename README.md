@@ -39,7 +39,7 @@ Next.js에서 화면과 API를 제공하며, 이메일 인증에는 SMTP를 사�
 
 ### 사전 요구사항
 
-[mise.toml](mise.toml)의 Node.js와 [package.json](package.json)의 pnpm, PostgreSQL을 준비합니다. 로컬 데모에는 이름이 `_demo`로 끝나는 별도 DB를 사용합니다.
+[mise.toml](mise.toml)의 Node.js와 [package.json](package.json)의 pnpm, PostgreSQL을 준비합니다. 프런트엔드 개발·빌드·테스트에는 Rust stable과 `rustup target add wasm32-unknown-unknown`으로 설치한 대상이 필요합니다. 로컬 데모에는 이름이 `_demo`로 끝나는 별도 DB를 사용합니다.
 
 ### 환경 설정
 
