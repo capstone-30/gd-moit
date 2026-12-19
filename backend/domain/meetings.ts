@@ -1,9 +1,48 @@
-export type Actor={id:string,school_id:string};
-export const publicProfile=(r:Record<string,unknown>)=>({department:r.department,entryYear:r.entry_year,interests:r.interests});
-export const etag=(m:{id:string,version:string|number})=>`"meeting-${m.id}-v${m.version}"`;
-export function intersection(arrays:number[][]) {return arrays.length?arrays[0].filter(s=>arrays.every(a=>a.includes(s))):[];}
-export function shouldReset(state:string,count:number,confirmedSlot:number|null,slots:number[],checkTime=true) {
-  if(state==='proposing') return true;
-  if(state!=='confirmed') return false;
-  return count<2 || checkTime && !slots.includes(confirmedSlot!);
+import type { NearIntersection } from "../../shared/contracts";
+
+export type Actor = { id: string; school_id: string };
+export type { NearIntersection };
+export const publicProfile = (r: {
+  department: string | null;
+  entry_year: number | null;
+  interests: string[];
+}) => ({
+  department: r.department,
+  entryYear: r.entry_year,
+  interests: r.interests,
+});
+export const etag = (m: { id: string; version: string | number }) =>
+  `"meeting-${m.id}-v${m.version}"`;
+export function intersection(arrays: number[][]) {
+  return arrays.length
+    ? arrays[0].filter((s) => arrays.every((a) => a.includes(s)))
+    : [];
+}
+// 2인 모임에서는 1/2명 겹침이 상대방 개별 시간 역추적이 되므로 3인 이상이고 교집합이 없을 때만 익명 차선(N-1명)을 집계한다.
+export function nearIntersection(arrays: number[][]): NearIntersection | null {
+  const memberCount = arrays.length;
+  if (memberCount < 3 || intersection(arrays).length > 0) return null;
+  const counts = new Map<number, number>();
+  for (const memberSlots of arrays) {
+    for (const slot of new Set(memberSlots)) {
+      counts.set(slot, (counts.get(slot) ?? 0) + 1);
+    }
+  }
+  const availableCount = memberCount - 1;
+  const slots = [...counts.entries()]
+    .filter(([, count]) => count === availableCount)
+    .map(([slot]) => slot)
+    .sort((a, b) => a - b);
+  return slots.length ? { slots, availableCount, memberCount } : null;
+}
+export function shouldReset(
+  state: string,
+  count: number,
+  confirmedSlot: number | null,
+  slots: number[],
+  checkTime = true,
+) {
+  if (state === "proposing") return true;
+  if (state !== "confirmed") return false;
+  return count < 2 || (checkTime && !slots.includes(confirmedSlot!));
 }

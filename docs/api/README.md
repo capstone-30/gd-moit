@@ -1,0 +1,43 @@
+# 모잇 API 계약
+
+## tRPC 절차
+
+브라우저는 `GET /api/trpc/<절차 이름>`으로 조회하고 `POST /api/trpc/<절차 이름>`으로 변경한다. 한 요청에 한 절차만 호출한다. [tRPC 라우터](../../backend/adapters/http/trpc.ts)가 Zod로 입력을 검증한다. 클라이언트는 라우터에서 입출력 타입을 추론한다.
+
+아래 표에서 같은 행의 절차는 첫 항목의 접두사를 공유한다. 예를 들어 `meetings.detail` 옆의 `create`는 `meetings.create`다.
+
+| 절차 | 접근 권한 | 기능 |
+| --- | --- | --- |
+| `configuration` | 공개 | 학교·학기·장소·가입 설정 |
+| `me` | 학생·담당자 | 본인 계정 |
+| `availability.history`, `availability.byTerm` | 학생 | 저장한 학기 목록 또는 지정한 `termId`의 가능 시간 |
+| `meetings.list` | 학생 | `type`과 `membership`으로 필터링한 자율 모임 |
+| `hostedMeetings.list` | 학생·담당자 | 배정받거나 주관하는 모임. 담당자는 `projectId`로 소유 프로젝트를 지정할 수 있다. |
+| `auth.csrf`, `auth.issueOtp`, `auth.login`, `auth.logout` | 공개 | CSRF 토큰, 인증번호 발급 결과, 로그인 계정, 로그아웃 |
+| `account.update`, `availability.save` | 학생 | 프로필과 학기별 가능 시간 저장 |
+| `account.delete` | 학생·담당자 | 탈퇴와 세션 폐기 |
+| `meetings.detail`, `create`, `join`, `leave`, `close`, `removeMember`, `transferHost` | 학생 | 자율 모임과 참여자 관리 |
+| `meetings.confirm`, `cancelConfirmation`, `propose`, `proposal`, `accept`, `withdraw`, `reject` | 참여 학생 | 일정 확정과 제안 조율 |
+| `meetings.comments`, `comment`, `addComment`, `writeDraft` | 참여 학생 | 코멘트와 글쓰기 보조 |
+| `safety.blocks`, `block`, `unblock`, `report`, `receipt` | 학생 | 차단 목록·변경과 신고·접수 확인 |
+| `projects.list`, `detail`, `create`, `rename`, `delete`, `createMeetings` | 담당자 | 소유 프로젝트 관리와 모임 일괄 등록 |
+| `projects.notices`, `notice`, `publish`, `updateNotice`, `deleteNotice` | 담당자 | 프로젝트 공지 조회와 관리 |
+| `hostedMeetings.detail`, `notices`, `notice` | 학생·담당자 | 주관 모임 상세와 공지 |
+| `hostedMeetings.schedule`, `submit`, `leave` | 참여 학생 | 일정 설정, 서류 제출과 나가기 |
+| `hostedMeetings.publish`, `close` | 담당자 | 하나 이상의 모임에 공지 발행과 모임 삭제 |
+| `hostedMeetings.download` | 담당자·제출자 본인 | 제출 서류 CSV 문자열 |
+
+## 인증과 변경 요청
+
+- [클라이언트](../../frontend/app/components/trpc.tsx)는 변경 직전 `auth.csrf`를 조회해 `X-CSRF-Token`을 보낸다. 로그인 전에는 `moit_preauth`, 로그인 후에는 `moit_session` 쿠키에 토큰을 연결한다. 서버는 요청 출처와 [접근 권한](../features/01-common.md#인증접근-권한)을 확인한다.
+- 모임 상세의 `actions`는 현재 가능한 동작과 대상 ID를 제공한다. 변경 시 서버가 권한과 상태를 다시 확인한다.
+- 자율 모임의 조율·위임에는 상세의 `etag`를, 주관 모임 일정과 기존 서류 수정에는 해당 항목의 `etag`를 `expectedVersion`으로 전달한다. 프로젝트 공지를 수정할 때는 `version`, 삭제할 때는 `expectedVersion`을 보낸다. 현재 버전 하나와 정확히 일치해야 한다. 필수 버전 누락은 428, 불일치는 412로 처리한다.
+- 서류 다운로드는 `kind`로 `activity` 또는 `expenses`를 지정한다. 브라우저가 반환값을 CSV 파일로 저장한다.
+
+## 조회와 오류
+
+- 목록은 `limit`(기본 20, 1~50)과 `cursor`를 받아 `{data, nextCursor}`를 반환한다. 커서는 사용자와 조회 조건에 묶어 서명한다.
+- 응답은 `Cache-Control: no-store`를 사용한다. 오류에는 HTTP 상태, 업무 오류 코드(`data.appCode`), 요청 ID를 제공한다. 일괄 등록 오류는 1부터 시작하는 `row`를, 요청 제한 오류는 `retryAfter`와 `Retry-After` 헤더를 제공한다.
+- OTP 검증 실패는 401을 반환한다. 오입력(`OTP_INVALID`), 만료(`OTP_EXPIRED`), 5회 오입력 폐기·재사용 불가(`OTP_DISCARDED`)를 구분한다.
+
+[기술 구조](../architecture/01-architecture.md) · [검증 기준](../development/01-verification.md)

@@ -1,17 +1,34 @@
-# 작업 지침 — 모잇
+# 모잇 작업 지침
 
-<!-- doc-standard:start — doc-standard에서 동기화한다. 이 구간은 직접 고치지 않는다. -->
-- 작업 전 [요구사항](docs/01-func/README.md) → [기술 구조](docs/03-tech/01-architecture.md) 순서로 읽는다. 충돌 시 요구사항을 우선하고, 변경 사항은 구현 전에 문서에 반영한다.
-- 문서는 필수 정보만 원본 한 곳에 짧게 적고 중복은 링크로 대신한다. 코드·설정의 상세 목록과 완료 이력은 복제하지 않는다.
-- 현재 구현, 목표, 검증 결과를 구분한다. 미확정 사항은 대기 이유와 재개 조건을 적고, 실행한 검사와 미확인 항목을 보고한다.
-- README 순서는 소개 → 기술 스택 → 시작하기 → 사용 방법 → 테스트 → 관련 문서다(해당 없으면 생략).
-- 문장은 주어와 서술어를 갖춰 쓰고, 명사 나열 대신 목록이나 표로 나눈다.
+## 프로젝트 범위
 
-## 문서 관리
+같은 학교 학생의 모임 개설과 일정 조율을 지원한다. 학생과 대학 담당자의 기능을 구분한다.
 
-- 위치는 [분류 기준](README.md#문서-분류-기준)을 따른다. 새 명세는 분류 목차 `README.md`에, 비명세 자료는 [관련 문서](README.md#관련-문서)에 등록한다.
-- 명세 본문은 분류마다 `01-...md`부터 빈 번호 없이 매긴다. 본문이 1개뿐이면 `README.md`를 생략하고, 2개 이상일 때만 목차 전용 `README.md`를 둔다.
-- `01-architecture.md`는 `아키텍처와 경계` → `소스 구조` → (고유 기술 절) → `남은 작업과 리스크` 순서로 구성한다.
-- 테스트 판정은 최신 결과만 남기고 변경 이력은 로그·PR에 둔다. 지침은 `AGENTS.md`, 실행 안내는 루트 `README.md`에서 관리한다.
-- 문서 이동·제목 변경 후 `python3 .github/scripts/check_docs.py`로 링크·앵커·등록 여부를 확인한다(CI 동일).
+## 작업별 참고 문서
+
+<!-- doc-standard:start — check_docs.py --sync로 동기화한다. 이 구간은 직접 고치지 않는다. -->
+작업 전 [요구사항](docs/features/README.md)과 [기술 구조](docs/architecture/01-architecture.md)를 순서대로 읽는다. 두 문서가 충돌하면 요구사항을 우선한다.
+
+[문서 목차](docs/README.md)에서 작업에 필요한 자료를 찾고, 문서를 수정할 때는 [작성·관리 기준](docs/development/documentation.md)을 따른다.
 <!-- doc-standard:end -->
+
+계정과 인증은 [공통 요구사항](docs/features/01-common.md), UI는 [디자인 기준](docs/features/04-design.md), 서버 연동은 [API 계약](docs/api/README.md)을 확인한다.
+
+## 변경 규칙
+
+- 동작을 바꿀 때는 관련 명세를 먼저 갱신하고 테스트를 함께 수정한다.
+- 합성 계정 데모는 이름이 `_demo`로 끝나는 별도 DB에서만 실행한다. 실제 가입은 [출시 조건](docs/features/01-common.md#출시-조건)을 따른다.
+
+## 실행과 검증
+
+루트에서 `mise tasks`로 [작업 목록](mise.toml)을 확인하고 `mise run check`로 기본 검사를 실행한다. DB는 아래 테스트 전용 설정을 사용한다.
+
+[시작하기](README.md#시작하기)와 [테스트](README.md#테스트)를 기준으로 변경 범위에 맞게 검증한다.
+
+루트에서 `DATABASE_URL`을 데모와 분리한 테스트 DB로 설정한 뒤 `pnpm run db:migrate`와 `pnpm test`를 순서대로 실행한다. 정적 검사와 빌드는 [CI](.github/workflows/ci.yml)를 따른다.
+
+문서 변경 후 루트에서 `mise run docs`로 링크·제목·등록 여부를 확인한다.
+
+## 완료 기준
+
+데모 성공과 실제 가입 가능 여부를 구분하고 [검증 기준](docs/development/01-verification.md)에 따라 판정한다. 실행한 검사와 결과, 확인하지 못한 항목을 보고한다.
