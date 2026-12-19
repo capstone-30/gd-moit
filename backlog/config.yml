@@ -1,0 +1,17 @@
+project_name: "모잇"
+default_status: "Backlog"
+statuses: ["Backlog", "Ready", "In progress", "In review", "Done"]
+labels: []
+date_format: "yyyy-mm-dd"
+max_column_width: 20
+auto_open_browser: true
+default_port: 6420
+browser_hostname: "127.0.0.1"
+remote_operations: false
+auto_commit: false
+bypass_git_hooks: false
+auto_assign_document_ids: true
+check_active_branches: false
+active_branch_days: 0
+task_prefix: "task"
+filesystem_only: true

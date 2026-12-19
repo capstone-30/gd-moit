@@ -32,3 +32,12 @@
 ## 완료 기준
 
 데모 성공과 실제 가입 가능 여부를 구분하고 [검증 기준](docs/development/01-verification.md)에 따라 판정한다. 실행한 검사와 결과, 확인하지 못한 항목을 보고한다.
+
+<!-- BACKLOG.MD GUIDELINES START -->
+<!-- backlog.md-instructions-version: 2.0.0 -->
+## Backlog.md
+
+[작업 관리 안내](backlog/README.md)에서 프로젝트별 규칙을 확인한다. 저장소 루트에서 `mise run backlog agent-instructions`를 실행하고, 안내의 `backlog` 명령은 `mise run backlog`로 실행한다. 하위 명령의 도움말은 `mise run backlog -- <명령> --help`로 확인한다.
+
+계획이나 인수인계가 필요한 작업은 먼저 검색하고, 기존 작업이 없으면 완료 기준과 함께 등록한다. 작업 상태와 검증 결과는 CLI로 갱신한다. 요구사항과 설계 결정은 기존 `docs/`에서 관리하고 작업에 원문 경로를 남긴다.
+<!-- BACKLOG.MD GUIDELINES END -->

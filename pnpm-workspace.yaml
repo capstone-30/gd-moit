@@ -1,2 +1,10 @@
 allowBuilds:
   esbuild: true
+minimumReleaseAgeExclude:
+  - backlog.md-darwin-arm64@2.0.0
+  - backlog.md-darwin-x64@2.0.0
+  - backlog.md-linux-arm64@2.0.0
+  - backlog.md-linux-x64@2.0.0
+  - backlog.md-windows-arm64@2.0.0
+  - backlog.md-windows-x64@2.0.0
+  - backlog.md@2.0.0

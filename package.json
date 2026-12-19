@@ -42,6 +42,7 @@
     "@types/pg": "^8.15.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "backlog.md": "2.0.0",
     "oxc-parser": "latest",
     "tsx": "^4.20.0",
     "typescript": "^7.0.2"
