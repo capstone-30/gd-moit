@@ -4,10 +4,10 @@ title: 화면 전환·포스터 로딩 성능 개선
 status: In review
 assignee: []
 created_date: '2026-12-19T16:15:04Z'
-updated_date: '2026-12-19T16:28:08Z'
+updated_date: '2026-12-19T16:36:13Z'
 field_updated_at:
   status: '2026-12-19T16:15:12.986Z'
-  content: '2026-12-19T16:28:08.773Z'
+  content: '2026-12-19T16:36:13.750Z'
 labels:
   - SB
 dependencies: []
@@ -72,4 +72,6 @@ workflow_history:
 검사: 타입 검사, 변경 파일 Biome 검사(기존 경고만 남음), Wasm을 쓰지 않는 프런트엔드 테스트 통과. 로컬에 Rust가 없어 시간표 Wasm 테스트 4건과 프로덕션 빌드, 백엔드 테스트는 실행하지 못함.
 
 자동 테스트 추가(navigation-performance.test.ts 6건): 이탈 가드 등록·해제, 링크 취소/진행, 뒤로·앞으로만 확인, 포스터 축소본·원본 링크, 축소본 용량 상한, 시간대별 시각 형식 재사용. Wasm 4건을 제외한 프런트엔드 테스트 54건 중 50건 통과.
+
+2026-12-20 Rust 1.100.1 설치 후 build:timetable(43,450B) → 프런트엔드 54건 통과, moit_test 마이그레이션 후 백엔드 69건 통과, 프로덕션 빌드 통과.
 <!-- SECTION:NOTES:END -->
