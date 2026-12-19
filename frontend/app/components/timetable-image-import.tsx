@@ -85,8 +85,11 @@ export default function TimetableImageImport({
         URL.revokeObjectURL(url);
         return;
       }
-      const data = readPixels(image),
-        result = analyzeTimetable(data, slots, grid);
+      const result = await analyzeTimetable(readPixels(image), slots, grid);
+      if (current !== attempt.current) {
+        URL.revokeObjectURL(url);
+        return;
+      }
       if (!result.ok) {
         URL.revokeObjectURL(url);
         setError(result.reason === "start" ? scrolled : failure);
