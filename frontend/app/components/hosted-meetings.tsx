@@ -17,6 +17,7 @@ import {
   hostedActivities,
 } from "../../../shared/hosted-activities";
 import { slotLabel } from "../../../shared/slots";
+import AppLink from "./app-link";
 import { dateRange, formatTimestamp, schoolDate } from "./calendar";
 import { Heading, LoadFeedback, PageBackLink, PageButtons } from "./client";
 import {
@@ -212,12 +213,12 @@ export function HostedProjectMeetings({ projectId }: { projectId?: string }) {
                     </button>
                   ) : (
                     !projectId && (
-                      <a
+                      <AppLink
                         className="button primary"
                         href="/institutions/projects/new"
                       >
                         프로젝트 생성
-                      </a>
+                      </AppLink>
                     )
                   )}
                 </div>
@@ -275,9 +276,9 @@ export function CreateHostedProject() {
           <div className="empty-state">
             <h2>프로젝트 생성 준비 중입니다</h2>
             <p>학교 학기가 설정된 뒤 프로젝트를 만들 수 있습니다.</p>
-            <a className="button primary" href="/institutions/meetings">
+            <AppLink className="button primary" href="/institutions/meetings">
               프로젝트 관리로 돌아가기
-            </a>
+            </AppLink>
           </div>
         ) : (
           <Form
@@ -428,12 +429,12 @@ export function HostedProjectCard({ project: p }: { project: HostedProject }) {
           {hostedActivities[p.activityType ?? "general"].label}
         </span>
         <h2>
-          <a
+          <AppLink
             className="meeting-card-link"
             href={`/institutions/meetings/projects/${p.id}`}
           >
             {p.title}
-          </a>
+          </AppLink>
         </h2>
         <p className="help project-card-footer">소속 모임 {p.meetingCount}개</p>
       </div>
@@ -470,9 +471,12 @@ export function HostedProjectManager() {
               </span>
               <h2>등록된 프로젝트가 없습니다</h2>
               <p>활동 템플릿이나 빈 템플릿으로 첫 프로젝트를 만들어보세요.</p>
-              <a className="button primary" href="/institutions/projects/new">
+              <AppLink
+                className="button primary"
+                href="/institutions/projects/new"
+              >
                 프로젝트 생성
-              </a>
+              </AppLink>
             </div>
           )}
           <div className="form-actions pagination">
@@ -480,9 +484,9 @@ export function HostedProjectManager() {
           </div>
         </>
       )}
-      <a className="text-link" href="/institutions/meetings/all">
+      <AppLink className="text-link" href="/institutions/meetings/all">
         전체 모임 · 프로젝트 미지정 모임 포함
-      </a>
+      </AppLink>
     </div>
   );
 }

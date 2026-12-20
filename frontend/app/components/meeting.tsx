@@ -9,6 +9,7 @@ import type {
 } from "../../../shared/contracts";
 import { meetingTypes } from "../../../shared/meeting-types";
 import { slotLabel } from "../../../shared/slots";
+import AppLink from "./app-link";
 
 import { dateRange, formatTimestamp } from "./calendar";
 import {
@@ -435,35 +436,35 @@ export function JoinGuidance({ meeting: m }: { meeting: MeetingSummary }) {
     return (
       <>
         <p>정원이 모두 찼어요.</p>
-        <a className="text-link" href="/meetings">
+        <AppLink className="text-link" href="/meetings">
           다른 모임 찾기
-        </a>
+        </AppLink>
       </>
     );
   if (m.state === "proposing")
     return (
       <>
         <p>참여자들이 제안된 시간을 조율하고 있어 지금은 참여할 수 없어요.</p>
-        <a className="text-link" href="/meetings">
+        <AppLink className="text-link" href="/meetings">
           다른 모임 찾기
-        </a>
+        </AppLink>
       </>
     );
   if (m.state === "confirmed" && !m.overlapsMyAvailability)
     return (
       <>
         <p>확정된 시간이 내 가능 시간에 포함되어야 참여할 수 있어요.</p>
-        <a className="text-link" href="/profile#availability">
+        <AppLink className="text-link" href="/profile#availability">
           가능 시간 확인·수정
-        </a>
+        </AppLink>
       </>
     );
   return (
     <>
       <p>지금은 참여할 수 없는 모임이에요.</p>
-      <a className="text-link" href="/meetings">
+      <AppLink className="text-link" href="/meetings">
         다른 모임 찾기
-      </a>
+      </AppLink>
     </>
   );
 }
@@ -632,9 +633,9 @@ export function Coordination({
           참여자가 2명 이상 모이면 함께 가능한 시간에서 확정하거나 대안 시간을
           제안할 수 있어요.
         </p>
-        <a className="text-link" href="/profile#availability">
+        <AppLink className="text-link" href="/profile#availability">
           내 가능 시간 확인·수정
-        </a>
+        </AppLink>
       </section>
     );
   if (!host)
@@ -646,9 +647,9 @@ export function Coordination({
             ? "개설자가 함께 가능한 시간 중 하나를 확정하면 일정이 정해집니다."
             : "모두 겹치는 교시가 없어 개설자가 대안 시간을 제안하면 여기에 수락·거절 버튼이 표시됩니다."}
         </p>
-        <a className="text-link" href="/profile#availability">
+        <AppLink className="text-link" href="/profile#availability">
           내 가능 시간 확인·수정
-        </a>
+        </AppLink>
       </section>
     );
   const action = actions.confirm ?? actions.propose;
@@ -677,9 +678,9 @@ export function Coordination({
           <p>
             이 모임 학기의 운영 교시·날짜를 사용할 수 없어 조율할 수 없습니다.
           </p>
-          <a className="text-link" href="/meetings/manage">
+          <AppLink className="text-link" href="/meetings/manage">
             모임 관리로 돌아가기
-          </a>
+          </AppLink>
         </>
       ) : (
         <Form
