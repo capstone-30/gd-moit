@@ -1,6 +1,7 @@
 "use client";
 import type { ReactNode } from "react";
 import { privacyLabels } from "../../../shared/privacy";
+import AppLink from "../components/app-link";
 import { Heading, LoadFeedback, PageBackLink } from "../components/client";
 import { useConfiguration } from "../components/data";
 
@@ -130,9 +131,9 @@ export default function Privacy() {
             결정·고지합니다.
           </p>
           <div className="form-actions">
-            <a className="button" href="/">
+            <AppLink className="button" href="/">
               홈으로 돌아가기
-            </a>
+            </AppLink>
           </div>
         </>
       )}

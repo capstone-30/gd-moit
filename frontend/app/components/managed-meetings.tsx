@@ -1,4 +1,5 @@
 "use client";
+import AppLink from "./app-link";
 import { Heading, LoadFeedback, PageButtons } from "./client";
 import { useHostedMeetings, useMeetings } from "./data";
 import { HostedMeetingCard } from "./hosted-meetings";
@@ -53,9 +54,9 @@ export default function ManagedMeetings() {
                   meetings.data?.data.length === 0 && (
                     <p className="muted">
                       참여 중인 자율 모임이 없어요.{" "}
-                      <a className="text-link" href="/meetings">
+                      <AppLink className="text-link" href="/meetings">
                         모임 찾기
-                      </a>
+                      </AppLink>
                     </p>
                   )}
                 {(meetings.pages.length > 1 || meetings.data?.nextCursor) && (
@@ -124,12 +125,12 @@ export default function ManagedMeetings() {
                 담당자가 배정하면 표시됩니다.
               </p>
               <div className="form-actions">
-                <a className="button primary" href="/meetings">
+                <AppLink className="button primary" href="/meetings">
                   모임 찾기
-                </a>
-                <a className="button" href="/meetings/new">
+                </AppLink>
+                <AppLink className="button" href="/meetings/new">
                   모임 열기
-                </a>
+                </AppLink>
               </div>
             </div>
           )}

@@ -1,3 +1,4 @@
+import AppLink from "./components/app-link";
 import "./globals.css";
 import Navigation from "./components/navigation";
 import { currentAccount } from "./components/server-session";
@@ -23,7 +24,7 @@ export default async function Layout({
         </main>
         <footer className="site-footer">
           <span>관심사가 만나는 시간, 모잇.</span>
-          <a href="/privacy">개인정보 처리 안내</a>
+          <AppLink href="/privacy">개인정보 처리 안내</AppLink>
         </footer>
         {account && <Navigation institution={account.role === "institution"} />}
       </body>

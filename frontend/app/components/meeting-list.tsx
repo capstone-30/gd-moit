@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { type MeetingType, meetingTypes } from "../../../shared/meeting-types";
+import AppLink from "./app-link";
 import {
   AvailabilityReminder,
   Heading,
@@ -95,9 +96,9 @@ export default function MeetingList() {
                         전체 모임 보기
                       </button>
                     ) : (
-                      <a className="button primary" href="/meetings/new">
+                      <AppLink className="button primary" href="/meetings/new">
                         모임 열기
-                      </a>
+                      </AppLink>
                     )}
                   </div>
                 ) : (

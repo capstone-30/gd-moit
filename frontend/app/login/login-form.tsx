@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { accountDestination } from "../../../shared/account";
+import AppLink from "../components/app-link";
 import { LoadFeedback } from "../components/client";
 import { useConfiguration } from "../components/data";
 import { Form } from "../components/form";
@@ -96,9 +97,9 @@ export default function Login({ next }: { next?: string }) {
                 학교 설정과 개인정보 안내·출시 검증을 마친 뒤 인증을 시작할 수
                 있습니다.
               </p>
-              <a className="text-link" href="/privacy">
+              <AppLink className="text-link" href="/privacy">
                 개인정보 처리 안내 <span aria-hidden="true">→</span>
-              </a>
+              </AppLink>
             </div>
           ) : (
             <>
@@ -249,9 +250,9 @@ export default function Login({ next }: { next?: string }) {
             </>
           ))}
       </section>
-      <a className="text-link" href="/">
+      <AppLink className="text-link" href="/">
         모잇 소개로 돌아가기
-      </a>
+      </AppLink>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { MeetingSummary } from "../../../shared/contracts";
 import { meetingTypes } from "../../../shared/meeting-types";
 import { slotLabel } from "../../../shared/slots";
+import AppLink from "./app-link";
 import { CapacityDots } from "./client";
 
 type Props = {
@@ -35,9 +36,13 @@ export function MeetingCardFrame({
         <CapacityDots capacity={capacity} memberCount={memberCount} />
       </div>
       <h3>
-        <a className="meeting-card-link" href={href} aria-label={linkLabel}>
+        <AppLink
+          className="meeting-card-link"
+          href={href}
+          aria-label={linkLabel}
+        >
           {title}
-        </a>
+        </AppLink>
       </h3>
       {children}
       <dl className="meeting-facts">
