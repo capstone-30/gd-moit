@@ -1,13 +1,13 @@
 ---
 id: TASK-72
 title: 화면 전환·포스터 로딩 성능 개선
-status: In review
+status: Done
 assignee: []
 created_date: '2026-12-19T16:15:04Z'
-updated_date: '2026-12-19T16:36:13Z'
+updated_date: '2026-12-20T12:27:08Z'
 field_updated_at:
-  status: '2026-12-19T16:15:12.986Z'
-  content: '2026-12-19T16:36:13.750Z'
+  status: '2026-12-20T12:24:16.971Z'
+  content: '2026-12-20T12:27:08.469Z'
 labels:
   - SB
 dependencies: []
@@ -35,6 +35,9 @@ workflow_history:
     from: In progress
     status: In review
     checked: {ac: [1, 2, 3, 4]}
+  - at: '2026-12-20T12:24:16Z'
+    from: In review
+    status: Done
 ---
 
 ## Description
@@ -75,3 +78,9 @@ workflow_history:
 
 2026-12-20 Rust 1.100.1 설치 후 build:timetable(43,450B) → 프런트엔드 54건 통과, moit_test 마이그레이션 후 백엔드 69건 통과, 프로덕션 빌드 통과.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+내부 링크 38곳 클라이언트 전환, 이탈 가드(링크 onNavigate·Navigation API traverse), TanStack Query 5분 캐시(SSR Infinity로 서버 GC 타이머 방지), 시간대별 시각 형식 재사용, 활동 포스터 WebP 축소본(srcset) 적용 및 리뷰 반영(AppLink onNavigate 취소 순서, 디자인 문서 문구 정리)을 완료했다. 프런트엔드 54건 테스트·린트·포맷·타입·문서 검사·프로덕션 빌드를 확인했다.
+<!-- SECTION:FINAL_SUMMARY:END -->
