@@ -65,8 +65,11 @@ export default function AppLink({
     <Link
       {...props}
       onNavigate={(event) => {
+        if (!confirmLeave()) {
+          event.preventDefault();
+          return;
+        }
         onNavigate?.(event);
-        if (!confirmLeave()) event.preventDefault();
       }}
     />
   );

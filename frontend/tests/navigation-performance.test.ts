@@ -73,13 +73,14 @@ test("링크 이동은 취소하면 막고 확인하면 그대로 진행한다",
   let prevented = false;
   link.props.onNavigate({ preventDefault: () => (prevented = true) });
   assert.equal(prevented, true);
-  assert.deepEqual(calls, ["own"], "기존 onNavigate도 호출한다");
+  assert.deepEqual(calls, [], "취소하면 기존 onNavigate는 호출하지 않는다");
   assert.equal(cancel.asked.length, 1);
 
   fakeWindow(true);
   prevented = false;
   link.props.onNavigate({ preventDefault: () => (prevented = true) });
   assert.equal(prevented, false);
+  assert.deepEqual(calls, ["own"], "진행할 때만 기존 onNavigate를 호출한다");
   release();
 });
 
