@@ -9,6 +9,7 @@ import {
 } from "react";
 import { loginPath } from "../../../shared/account";
 import type { Profile } from "../../../shared/contracts";
+import AppLink from "./app-link";
 import { RequestError } from "./trpc";
 
 export function CapacityDots({
@@ -116,9 +117,9 @@ export function LoadFeedback({
       {recovery &&
         state.error instanceof RequestError &&
         [403, 404].includes(state.error.status) && (
-          <a className="button" href={recovery.href}>
+          <AppLink className="button" href={recovery.href}>
             {recovery.label}
-          </a>
+          </AppLink>
         )}
       {state.loading && !hasData && <Loading />}
     </>
@@ -211,9 +212,9 @@ export function AvailabilityReminder({ children }: { children: ReactNode }) {
       <strong>아직 가능 시간을 등록하지 않았어요</strong>
       <p>
         {children}{" "}
-        <a className="text-link" href="/profile#availability">
+        <AppLink className="text-link" href="/profile#availability">
           가능 시간 등록
-        </a>
+        </AppLink>
       </p>
     </aside>
   );
@@ -226,10 +227,10 @@ export function PageBackLink({
   children: ReactNode;
 }) {
   return (
-    <a className="text-link page-back" href={href}>
+    <AppLink className="text-link page-back" href={href}>
       <span aria-hidden="true">←</span>
       {children}
-    </a>
+    </AppLink>
   );
 }
 export function Heading({

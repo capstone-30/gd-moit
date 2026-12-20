@@ -1,6 +1,7 @@
 "use client";
 import type { ReactNode } from "react";
 import type { Availability, Config } from "../../../shared/contracts";
+import AppLink from "./app-link";
 import { Heading, LoadFeedback } from "./client";
 import { useAvailabilityContext, useHostedMeetings, useMeetings } from "./data";
 import { HostedMeetingCard } from "./hosted-meetings";
@@ -37,9 +38,9 @@ export function HomeMeetings({
           <h2 id={id}>{title}</h2>
           <p className="help">{description}</p>
         </div>
-        <a className="text-link" href="/meetings/manage">
+        <AppLink className="text-link" href="/meetings/manage">
           전체 보기 <span aria-hidden="true">→</span>
-        </a>
+        </AppLink>
       </div>
       <LoadFeedback state={state} />
       {state.data &&
@@ -86,10 +87,13 @@ export function AvailabilitySummary({
       ) : (
         <p className="muted">학기가 설정되면 가능 시간을 등록할 수 있어요.</p>
       )}
-      <a className="text-link home-card-bottom" href="/profile#availability">
+      <AppLink
+        className="text-link home-card-bottom"
+        href="/profile#availability"
+      >
         {times?.registered ? "가능 시간 수정" : "가능 시간 등록"}{" "}
         <span aria-hidden="true">→</span>
-      </a>
+      </AppLink>
     </>
   );
 }
@@ -132,12 +136,12 @@ export default function HomeDashboard() {
             </p>
           </div>
           <div className="home-actions">
-            <a className="button primary" href="/meetings">
+            <AppLink className="button primary" href="/meetings">
               모임 찾기 <span aria-hidden="true">→</span>
-            </a>
-            <a className="button" href="/meetings/new">
+            </AppLink>
+            <AppLink className="button" href="/meetings/new">
               모임 열기 <span aria-hidden="true">+</span>
-            </a>
+            </AppLink>
           </div>
         </section>
         <section
@@ -166,9 +170,9 @@ export default function HomeDashboard() {
             <p className="muted">
               관심 있는 모임에 참여하면 이곳에서 이어볼 수 있어요.
             </p>
-            <a className="text-link" href="/meetings">
+            <AppLink className="text-link" href="/meetings">
               열린 모임 둘러보기 <span aria-hidden="true">→</span>
-            </a>
+            </AppLink>
           </>
         }
       >

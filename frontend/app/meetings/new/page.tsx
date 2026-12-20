@@ -1,4 +1,5 @@
 "use client";
+import AppLink from "../../components/app-link";
 import { Heading, LoadFeedback, PageBackLink } from "../../components/client";
 import { useAccountContext } from "../../components/data";
 import NewMeetingForm from "./new-meeting-form";
@@ -22,21 +23,21 @@ export default function NewMeeting() {
               요청해주세요.
             </p>
             <div className="form-actions">
-              <a className="button primary" href="/meetings">
+              <AppLink className="button primary" href="/meetings">
                 모임 찾기
-              </a>
-              <a className="button" href="/privacy">
+              </AppLink>
+              <AppLink className="button" href="/privacy">
                 운영자 연락처 확인
-              </a>
+              </AppLink>
             </div>
           </div>
         ) : !d.c.term || !d.c.places.length ? (
           <div className="empty-state">
             <h2>개설 준비 중입니다</h2>
             <p>학기와 공개 장소가 설정된 뒤 모임을 열 수 있습니다.</p>
-            <a className="button primary" href="/home">
+            <AppLink className="button primary" href="/home">
               홈으로 돌아가기
-            </a>
+            </AppLink>
           </div>
         ) : (
           <NewMeetingForm config={d.c} />

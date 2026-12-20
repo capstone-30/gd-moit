@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useLeaveGuard } from "./app-link";
 import { Feedback } from "./client";
 import { ConfirmDialog } from "./popup";
 import { RequestError, requestError } from "./trpc";
@@ -69,6 +70,7 @@ export function Form({
     window.addEventListener("beforeunload", guard);
     return () => window.removeEventListener("beforeunload", guard);
   }, [dirtyGuard, dirty]);
+  useLeaveGuard(dirtyGuard && dirty);
 
   const [pending, setPending] = useState<FormData>();
   // 제출 중에는 fieldset이 비활성이라 누른 버튼의 포커스가 사라진다. 처리가 끝나면 포커스를 잃은 경우에만 그 버튼으로 되돌린다.
