@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { type ComponentProps, createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { MeetingSummary, Slot } from "../../shared/contracts";
+import type { MeetingSummary } from "../../shared/contracts";
 import { slotMatchesDate } from "../../shared/date";
 import {
   reusableSlots,
@@ -30,19 +29,13 @@ import { navigationLinks } from "../app/components/navigation";
 import Popup, { ConfirmDialog } from "../app/components/popup";
 import { SlotOptions } from "../app/components/slot-options";
 import { Slots } from "../app/components/slots";
-import {
-  createTimetableAnalyzer,
-  type Pixels,
-  type TimetableGrid,
-} from "../app/components/timetable-image";
+import { analyzeTimetable } from "../app/components/timetable-image";
 import {
   QueryProvider,
   RequestError,
   requestError,
   rpc,
 } from "../app/components/trpc";
-import { timetableImage } from "./fixtures/timetable-image-fixture";
-import { analyzeTimetableReference } from "./fixtures/timetable-image-reference";
 
 test("가능 시간 폼은 부모의 미저장·저장 중 상태와 저장된 선택을 표시한다", () => {
   const props = {
@@ -521,20 +514,45 @@ test("주관 모임 카드는 역할별 목적지로 연결하고 제출 현황�
   );
 });
 
-const timetableWasm = createTimetableAnalyzer(
-  new WebAssembly.Instance(
-    new WebAssembly.Module(
-      readFileSync(
-        new URL("../public/timetable-image-v1.wasm", import.meta.url),
-      ),
-    ),
-  ),
-);
-
-function analyzeTimetable(image: Pixels, slots: Slot[], grid: TimetableGrid) {
-  const result = timetableWasm(image, slots, grid);
-  assert.deepEqual(result, analyzeTimetableReference(image, slots, grid));
-  return result;
+function timetableImage({
+  dark = false,
+  labels = true,
+  blocks = [] as { day: number; from: number; to: number; color: number[] }[],
+} = {}) {
+  // 시간 열 40px·요일 열 150px×5·머리글 40px·1시간 100px(9시~21시) 합성 캡처
+  const width = 40 + 150 * 5,
+    height = 40 + 100 * 12,
+    data = new Uint8ClampedArray(width * height * 4);
+  const bg = dark ? 18 : 255,
+    line = dark ? 48 : 232;
+  const paint = (x: number, y: number, c: number[]) => {
+    const i = (y * width + x) * 4;
+    data[i] = c[0];
+    data[i + 1] = c[1];
+    data[i + 2] = c[2];
+    data[i + 3] = 255;
+  };
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) paint(x, y, [bg, bg, bg]);
+  for (let d = 0; d <= 5; d++)
+    for (let y = 0; y < height; y++)
+      paint(Math.min(width - 1, 40 + 150 * d), y, [line, line, line]);
+  for (let h = 0; h < 12; h++)
+    for (let x = 0; x < width; x++) paint(x, 40 + 100 * h, [line, line, line]);
+  // 요일 머리글 글자 자리. 없으면 스크롤해 첫 줄 위에 빈 줄 일부만 보이는 캡처가 된다.
+  if (labels)
+    for (let d = 0; d < 5; d++)
+      for (let y = 12; y < 28; y++)
+        for (let x = 40 + 150 * d + 65; x < 40 + 150 * d + 85; x++)
+          paint(x, y, dark ? [230, 230, 230] : [60, 60, 60]);
+  for (const b of blocks) {
+    const top = 40 + Math.round((b.from - 9) * 100),
+      bottom = 40 + Math.round((b.to - 9) * 100);
+    for (let y = top; y < bottom; y++)
+      for (let x = 40 + 150 * (b.day - 1) + 2; x < 40 + 150 * b.day - 1; x++)
+        paint(x, y, (x + y) % 9 === 0 ? [255, 255, 255] : b.color);
+  }
+  return { width, height, data };
 }
 
 test("시간표 이미지 분석은 수업 블록과 10분 이상 겹치는 교시만 제외하고 다크 모드도 인식", () => {
@@ -772,20 +790,7 @@ test("참여자 항목 전체가 안전 메뉴를 열고 본인은 읽기 전용
         member,
         me,
         host,
-        actions: {
-          ...(host
-            ? {
-                host: { meetingId: "id" },
-                removeMembers: {
-                  other: { meetingId: "id", userId: "other" },
-                },
-              }
-            : {}),
-          reportMember: true,
-          blockMembers: {
-            other: { userId: "other" },
-          },
-        },
+        meetingId: "id",
         listPath: "/meetings",
         reload: () => {},
       }),
@@ -1024,16 +1029,6 @@ test("조율 패널은 역할과 상태에 맞는 거절·재조율 및 동의 �
         m: m as never,
         c: {} as never,
         version: '"v1"',
-        actions: host
-          ? {
-              withdraw: { meetingId: "id", proposalId: "p" },
-              ...(m.state === "confirmed"
-                ? {
-                    cancelConfirmation: { meetingId: "id" },
-                  }
-                : {}),
-            }
-          : { reject: { meetingId: "id", proposalId: "p" } },
         host,
         reload: () => {},
         onNotice: () => {},
@@ -1151,7 +1146,6 @@ test("차선 가능 시간표·유형별 추천 후보·시간표 클릭 연동�
       } as never,
       c: { school: { timezone: "Asia/Seoul" } } as never,
       version: '"v1"',
-      actions: { propose: { meetingId: "id" } },
       host: true,
       reload: () => {},
       onNotice: () => {},

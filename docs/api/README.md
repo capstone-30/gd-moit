@@ -1,4 +1,4 @@
-# 모잇 API 계약
+# API 계약 — 모잇
 
 ## tRPC 절차
 
@@ -29,15 +29,14 @@
 
 ## 인증과 변경 요청
 
-- [클라이언트](../../frontend/app/components/trpc.tsx)는 변경 직전 `auth.csrf`를 조회해 `X-CSRF-Token`을 보낸다. 로그인 전에는 `moit_preauth`, 로그인 후에는 `moit_session` 쿠키에 토큰을 연결한다. 서버는 요청 출처와 [접근 권한](../features/01-common.md#인증접근-권한)을 확인한다.
-- 모임 상세의 `actions`는 현재 가능한 동작과 대상 ID를 제공한다. 변경 시 서버가 권한과 상태를 다시 확인한다.
+- [클라이언트](../../frontend/app/components/trpc.tsx)는 변경 직전 `auth.csrf`를 조회해 `X-CSRF-Token`을 보낸다. 로그인 전에는 `moit_preauth`, 로그인 후에는 `moit_session` 쿠키에 토큰을 연결한다. 서버는 요청 출처와 [접근 권한](../features/common.md#인증접근-권한)을 확인한다.
 - 자율 모임의 조율·위임에는 상세의 `etag`를, 주관 모임 일정과 기존 서류 수정에는 해당 항목의 `etag`를 `expectedVersion`으로 전달한다. 프로젝트 공지를 수정할 때는 `version`, 삭제할 때는 `expectedVersion`을 보낸다. 현재 버전 하나와 정확히 일치해야 한다. 필수 버전 누락은 428, 불일치는 412로 처리한다.
 - 서류 다운로드는 `kind`로 `activity` 또는 `expenses`를 지정한다. 브라우저가 반환값을 CSV 파일로 저장한다.
 
 ## 조회와 오류
 
-- 목록은 `limit`(기본 20, 1~50)과 `cursor`를 받아 `{data, nextCursor}`를 반환한다. 커서는 사용자와 조회 조건에 묶어 서명한다.
+- 목록은 `limit`(기본 20, 1~50)과 `cursor`를 받아 `{data, nextCursor}`를 반환한다.
 - 응답은 `Cache-Control: no-store`를 사용한다. 오류에는 HTTP 상태, 업무 오류 코드(`data.appCode`), 요청 ID를 제공한다. 일괄 등록 오류는 1부터 시작하는 `row`를, 요청 제한 오류는 `retryAfter`와 `Retry-After` 헤더를 제공한다.
 - OTP 검증 실패는 401을 반환한다. 오입력(`OTP_INVALID`), 만료(`OTP_EXPIRED`), 5회 오입력 폐기·재사용 불가(`OTP_DISCARDED`)를 구분한다.
 
-[기술 구조](../architecture/01-architecture.md) · [검증 기준](../development/01-verification.md)
+[기술 구조](../architecture/overview.md) · [검증 기준](../development/verification.md)

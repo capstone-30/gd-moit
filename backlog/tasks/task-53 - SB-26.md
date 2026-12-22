@@ -4,14 +4,17 @@ title: '[SB-26] 신고·차단·내보내기 연동'
 status: Done
 assignee: []
 created_date: '2026-09-29T10:15:12Z'
-updated_date: '2026-12-19T14:25:12Z'
+updated_date: '2026-12-27T05:37:12Z'
 field_updated_at:
-  content: '2026-12-19T14:25:12.861Z'
+  content: '2026-12-27T05:37:12.535Z'
 labels:
   - SB
 dependencies: []
 priority: high
 ordinal: 53000
+workflow_history:
+  - at: '2026-12-27T05:37:12Z'
+    checked: {ac: [1]}
 ---
 
 ## Description
@@ -23,7 +26,7 @@ ordinal: 53000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 [요구사항](../../docs/features/02-student.md#기능) FR-08과 [요구사항](../../docs/features/01-common.md#개인정보-정책)의 신고 3명 제한·기각/만료 해제·차단·내보내기를 자동 검증한다.
+- [x] #1 [요구사항](../../docs/features/student.md#기능) S-FR-07과 [요구사항](../../docs/features/common.md#개인정보-정책)의 신고 3명 제한·기각/만료 해제·차단·내보내기를 자동 검증한다.
 <!-- AC:END -->
 
 ## Implementation Notes

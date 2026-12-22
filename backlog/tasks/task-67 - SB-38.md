@@ -4,9 +4,9 @@ title: '[SB-38] 프로젝트·주관 모임·학생 일정·공지 구현'
 status: Done
 assignee: []
 created_date: '2026-10-15T02:50:58Z'
-updated_date: '2026-12-19T14:25:13Z'
+updated_date: '2026-12-21T15:11:50Z'
 field_updated_at:
-  content: '2026-12-19T14:25:13.587Z'
+  content: '2026-12-21T15:11:50.837Z'
 labels:
   - SB
 dependencies: []
@@ -23,7 +23,7 @@ ordinal: 67000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 [요구사항](../../docs/features/03-institution.md#대학-주관-모임제출-서류)의 프로젝트·일괄 생성 전체 롤백·학생 배정·일정/공지·삭제·권한·만료를 자동 검증한다.
+- [x] #1 [요구사항](../../docs/features/institution.md#대학-주관-모임제출-서류)의 프로젝트·일괄 생성 전체 롤백·학생 배정·일정/공지·삭제·권한·만료를 자동 검증한다.
 <!-- AC:END -->
 
 ## Implementation Notes

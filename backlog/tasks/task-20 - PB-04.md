@@ -4,9 +4,9 @@ title: '[PB-04] 재학생으로서 학교 이메일로 인증해 같은 학교 �
 status: In progress
 assignee: []
 created_date: '2026-09-29T10:13:37Z'
-updated_date: '2026-12-19T14:25:11Z'
+updated_date: '2026-12-27T05:36:35Z'
 field_updated_at:
-  content: '2026-12-19T14:25:11.193Z'
+  content: '2026-12-27T05:36:35.300Z'
 labels:
   - PB
 dependencies: []
@@ -22,7 +22,7 @@ ordinal: 20000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [요구사항](../../docs/features/01-common.md#로그인계정-유형)
+- [ ] #1 [요구사항](../../docs/features/common.md#로그인계정-유형) 학교 이메일 OTP로 로그인하면 역할에 맞는 화면이 열리고 만료된 코드와 허용되지 않은 도메인은 거부된다.
 <!-- AC:END -->
 
 ## Implementation Notes

@@ -4,9 +4,9 @@ title: '[SB-04] AWS 구조 결정'
 status: Done
 assignee: []
 created_date: '2026-09-29T10:14:34Z'
-updated_date: '2026-12-19T14:25:12Z'
+updated_date: '2026-12-21T15:11:48Z'
 field_updated_at:
-  content: '2026-12-19T14:25:12.197Z'
+  content: '2026-12-21T15:11:48.796Z'
 labels:
   - SB
 dependencies: []
@@ -23,7 +23,7 @@ ordinal: 40000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 [기술 구조](../../docs/architecture/01-architecture.md)와 [운영 안내](../../docs/operations/README.md)에 서버·DB·메일·환경 분리·비밀값 관리 구조를 기록한다.
+- [x] #1 [기술 구조](../../docs/architecture/overview.md)와 [운영 안내](../../docs/operations/README.md)에 서버·DB·메일·환경 분리·비밀값 관리 구조를 기록한다.
 <!-- AC:END -->
 
 ## Implementation Notes

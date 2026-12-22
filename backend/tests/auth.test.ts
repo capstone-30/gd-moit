@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { login, session } from "../application/auth";
-import { demoAccounts, demoPrivacyVersion } from "../application/demo";
-import type { DB } from "../application/ports";
+import {
+  demoAccounts,
+  demoPrivacyVersion,
+} from "../modules/campus/domain/demo-accounts";
+import { login, session } from "../modules/identity/application/auth";
+import type { DB } from "../transaction";
 
 test("OTP는 재입력 가능한 오류와 만료·폐기를 구분하고 삭제/시도를 보존한다", async () => {
   for (const [attempts, expired, missing, code, action] of [

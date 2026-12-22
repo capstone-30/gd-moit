@@ -4,9 +4,9 @@ title: '[PB-06] 개설자로서 시간이 정해지기 전에도 관심 주제�
 status: In review
 assignee: []
 created_date: '2026-09-29T10:13:42Z'
-updated_date: '2026-12-19T14:25:11Z'
+updated_date: '2026-12-27T05:36:35Z'
 field_updated_at:
-  content: '2026-12-19T14:25:11.292Z'
+  content: '2026-12-27T05:36:35.610Z'
 labels:
   - PB
 dependencies: []
@@ -22,7 +22,7 @@ ordinal: 22000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [요구사항](../../docs/features/02-student.md#기능)
+- [ ] #1 [요구사항](../../docs/features/student.md#기능) S-FR-02에 따라 검증된 장소와 정원으로 시간 미정 모임을 열고 관리 화면에서 확인한다.
 <!-- AC:END -->
 
 ## Implementation Notes

@@ -1,17 +1,27 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  activityDocuments,
-  hostedMeeting,
-  hostedMeetingBatch,
-  hostedNotice,
-  hostedNoticeContent,
-  hostedNoticeUpdate,
-  hostedProject,
-  hostedProjectTitle,
-  hostedSchedule,
-} from "../adapters/http/input";
-import { csv } from "../application/hosted-meetings";
+  activityDocumentsSchema,
+  hostedMeetingBatchSchema,
+  hostedMeetingSchema,
+  hostedNoticeContentSchema,
+  hostedNoticeSchema,
+  hostedNoticeUpdateSchema,
+  hostedProjectSchema,
+  hostedProjectTitleSchema,
+  hostedScheduleSchema,
+} from "../adapters/http/schemas";
+import { csv } from "../modules/hosted/application/hosted-meetings";
+
+const activityDocuments = (v: unknown) => activityDocumentsSchema.parse(v);
+const hostedMeeting = (v: unknown) => hostedMeetingSchema.parse(v);
+const hostedMeetingBatch = (v: unknown) => hostedMeetingBatchSchema.parse(v);
+const hostedNotice = (v: unknown) => hostedNoticeSchema.parse(v);
+const hostedNoticeContent = (v: unknown) => hostedNoticeContentSchema.parse(v);
+const hostedNoticeUpdate = (v: unknown) => hostedNoticeUpdateSchema.parse(v);
+const hostedProject = (v: unknown) => hostedProjectSchema.parse(v);
+const hostedProjectTitle = (v: unknown) => hostedProjectTitleSchema.parse(v);
+const hostedSchedule = (v: unknown) => hostedScheduleSchema.parse(v);
 
 test("활동 서류는 정수 원화·실제 날짜·한도·미정의 필드를 검증하고 지출 없음 허용", () => {
   const base = { content: "활동", outcome: "성과", expenses: [] };

@@ -4,9 +4,9 @@ title: '[PB-12] 학생으로서 불편한 모임·사용자를 신고·차단하
 status: In review
 assignee: []
 created_date: '2026-09-29T10:13:59Z'
-updated_date: '2026-12-19T14:25:11Z'
+updated_date: '2026-12-27T05:36:36Z'
 field_updated_at:
-  content: '2026-12-19T14:25:11.594Z'
+  content: '2026-12-27T05:36:36.569Z'
 labels:
   - PB
 dependencies: []
@@ -22,7 +22,7 @@ ordinal: 28000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [요구사항](../../docs/features/01-common.md#개인정보-정책)
+- [ ] #1 [요구사항](../../docs/features/common.md#개인정보-정책) [학생 기능](../../docs/features/student.md#기능) S-FR-07에 따라 신고·차단·해제를 확인하고 개설자만 다른 참여자를 내보낼 수 있다.
 <!-- AC:END -->
 
 ## Implementation Notes

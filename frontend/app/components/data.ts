@@ -1,7 +1,7 @@
 "use client";
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import type { inferRouterInputs } from "@trpc/server";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { AppRouter } from "../../../backend/adapters/http/trpc";
 import { RequestError, requestError, rpc, useTRPC } from "./trpc";
 
@@ -29,7 +29,7 @@ function hideData(error: Error | undefined) {
   );
 }
 
-function useQueryState<T, E>(query: UseQueryResult<T, E>) {
+export function useQueryState<T, E>(query: UseQueryResult<T, E>) {
   const error = useMemo(
     () => (query.error ? requestError(query.error) : undefined),
     [query.error],
@@ -46,17 +46,23 @@ function useQueryState<T, E>(query: UseQueryResult<T, E>) {
   };
 }
 
-const options = { trpc: { abortOnUnmount: true } };
+function usePages() {
+  const [pages, setPages] = useState<(string | null)[]>([null]);
+  const reset = useCallback(() => setPages([null]), []);
+  return { pages, setPages, cursor: pages.at(-1), reset };
+}
+
+export const queryOptions = { trpc: { abortOnUnmount: true } };
 export function useConfiguration() {
   const trpc = useTRPC();
   return useQueryState(
-    useQuery(trpc.configuration.queryOptions(undefined, options)),
+    useQuery(trpc.configuration.queryOptions(undefined, queryOptions)),
   );
 }
 export function useSavedAvailability() {
   const trpc = useTRPC();
   return useQueryState(
-    useQuery(trpc.availability.history.queryOptions(undefined, options)),
+    useQuery(trpc.availability.history.queryOptions(undefined, queryOptions)),
   );
 }
 export function useAccountContext() {
@@ -84,7 +90,7 @@ export function useMeetings(input: Omit<Inputs["meetings"]["list"], "cursor">) {
     useQuery(
       trpc.meetings.list.queryOptions(
         { ...input, cursor: pagination.cursor ?? undefined },
-        options,
+        queryOptions,
       ),
     ),
   );
@@ -99,65 +105,74 @@ export function useHostedMeetings(
     useQuery(
       trpc.hostedMeetings.list.queryOptions(
         { ...input, cursor: pagination.cursor ?? undefined },
-        options,
+        queryOptions,
       ),
     ),
   );
   return { ...state, ...pagination };
 }
-
-export function useData<T>(
-  load: (signal: AbortSignal) => Promise<T>,
-  revision = 0,
-) {
-  const [data, setData] = useState<T>();
-  const [error, setError] = useState<Error>();
-  const [loading, setLoading] = useState(true);
-  const [version, setVersion] = useState(0);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: version과 revision이 바뀌면 같은 요청을 다시 보낸다.
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    setLoading(true);
-    setError(undefined);
-    load(signal)
-      .then((value) => {
-        if (signal.aborted) return;
-        setData(value);
-      })
-      .catch((error) => {
-        if (signal.aborted) return;
-        const failure = requestError(error);
-        setError(failure);
-        if (hideData(failure)) setData(undefined);
-      })
-      .finally(() => {
-        if (signal.aborted) return;
-        setLoading(false);
-      });
-    return () => controller.abort();
-  }, [load, version, revision]);
-
-  const reload = useCallback(() => setVersion((v) => v + 1), []);
-  return { data, error, loading, reload };
-}
-export function usePages() {
-  const [pages, setPages] = useState<(string | null)[]>([null]);
-  const reset = useCallback(() => setPages([null]), []);
-  return { pages, setPages, cursor: pages.at(-1), reset };
-}
-export function usePaginatedData<T>(
-  query: (
-    cursor: string | undefined,
-    signal: AbortSignal,
-  ) => Promise<{ data: T[]; nextCursor: string | null }>,
-  revision = 0,
-) {
+export function useProjects() {
+  const trpc = useTRPC();
   const pagination = usePages();
-  const load = useCallback(
-    (signal: AbortSignal) => query(pagination.cursor ?? undefined, signal),
-    [query, pagination.cursor],
+  const state = useQueryState(
+    useQuery(
+      trpc.projects.list.queryOptions(
+        { cursor: pagination.cursor ?? undefined },
+        queryOptions,
+      ),
+    ),
   );
-  return { ...useData(load, revision), ...pagination };
+  return { ...state, ...pagination };
+}
+export function useProjectNotices(projectId: string) {
+  const trpc = useTRPC();
+  const pagination = usePages();
+  const state = useQueryState(
+    useQuery(
+      trpc.projects.notices.queryOptions(
+        { projectId, cursor: pagination.cursor ?? undefined },
+        queryOptions,
+      ),
+    ),
+  );
+  return { ...state, ...pagination };
+}
+export function useHostedNotices(meetingId: string) {
+  const trpc = useTRPC();
+  const pagination = usePages();
+  const state = useQueryState(
+    useQuery(
+      trpc.hostedMeetings.notices.queryOptions(
+        { meetingId, cursor: pagination.cursor ?? undefined },
+        queryOptions,
+      ),
+    ),
+  );
+  return { ...state, ...pagination };
+}
+export function useMeetingComments(meetingId: string) {
+  const trpc = useTRPC();
+  const pagination = usePages();
+  const state = useQueryState(
+    useQuery(
+      trpc.meetings.comments.queryOptions(
+        { meetingId, cursor: pagination.cursor ?? undefined },
+        queryOptions,
+      ),
+    ),
+  );
+  return { ...state, ...pagination };
+}
+export function useBlocks() {
+  const trpc = useTRPC();
+  const pagination = usePages();
+  const state = useQueryState(
+    useQuery(
+      trpc.safety.blocks.queryOptions(
+        { cursor: pagination.cursor ?? undefined },
+        queryOptions,
+      ),
+    ),
+  );
+  return { ...state, ...pagination };
 }

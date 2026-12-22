@@ -7,17 +7,17 @@
 ## 작업별 참고 문서
 
 <!-- doc-standard:start — check_docs.py --sync로 동기화한다. 이 구간은 직접 고치지 않는다. -->
-작업 전 [요구사항](docs/features/README.md)과 [기술 구조](docs/architecture/01-architecture.md)를 순서대로 읽는다. 두 문서가 충돌하면 요구사항을 우선한다.
+작업 전 [요구사항](docs/features/README.md)과 [기술 구조](docs/architecture/overview.md)를 순서대로 읽는다. 두 문서가 충돌하면 요구사항을 우선한다.
 
 [문서 목차](docs/README.md)에서 작업에 필요한 자료를 찾고, 문서를 수정할 때는 [작성·관리 기준](docs/development/documentation.md)을 따른다.
 <!-- doc-standard:end -->
 
-계정과 인증은 [공통 요구사항](docs/features/01-common.md), UI는 [디자인 기준](docs/features/04-design.md), 서버 연동은 [API 계약](docs/api/README.md)을 확인한다.
+계정과 인증은 [공통 요구사항](docs/features/common.md), UI는 [디자인 기준](docs/features/design.md), 서버 연동은 [API 계약](docs/api/README.md)을 확인한다.
 
 ## 변경 규칙
 
 - 동작을 바꿀 때는 관련 명세를 먼저 갱신하고 테스트를 함께 수정한다.
-- 합성 계정 데모는 이름이 `_demo`로 끝나는 별도 DB에서만 실행한다. 실제 가입은 [출시 조건](docs/features/01-common.md#출시-조건)을 따른다.
+- 합성 계정 데모는 이름이 `_demo`로 끝나는 별도 DB에서만 실행한다. 실제 가입은 [출시 조건](docs/features/common.md#출시-조건)을 따른다.
 
 ## 실행과 검증
 
@@ -31,7 +31,7 @@
 
 ## 완료 기준
 
-데모 성공과 실제 가입 가능 여부를 구분하고 [검증 기준](docs/development/01-verification.md)에 따라 판정한다. 실행한 검사와 결과, 확인하지 못한 항목을 보고한다.
+데모 성공과 실제 가입 가능 여부를 구분하고 [검증 기준](docs/development/verification.md)에 따라 판정한다. 실행한 검사와 결과, 확인하지 못한 항목을 보고한다.
 
 <!-- BACKLOG.MD GUIDELINES START -->
 <!-- backlog.md-instructions-version: 2.0.0 -->

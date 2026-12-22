@@ -1,29 +1,38 @@
 ---
 id: TASK-44
 title: '[SB-13] OTP·세션 연동'
-status: In progress
+status: Backlog
 assignee: []
 created_date: '2026-09-29T10:14:45Z'
-updated_date: '2026-12-19T14:25:12Z'
+updated_date: '2026-12-27T05:46:51Z'
 field_updated_at:
-  content: '2026-12-19T14:25:12.399Z'
+  status: '2026-12-27T05:38:01.975Z'
+  content: '2026-12-27T05:46:51.389Z'
 labels:
   - SB
-dependencies: []
+dependencies:
+  - TASK-46
+  - TASK-47
+  - TASK-54
 priority: high
 ordinal: 44000
+workflow_history:
+  - at: '2026-12-27T05:38:01Z'
+    from: In progress
+    status: Backlog
 ---
 
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
 - 제품 PB: 03~04
-- 선행: SB-11~12, SB-15
+- 외부 조건: SMTP 또는 SES 연결과 학교 메일 수신 환경 확보
+- [출시 조건](../../docs/features/common.md#출시-조건)을 충족한 별도 환경에서만 실제 이메일 인증을 검증한다.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 배포 환경에서 [요구사항](../../docs/features/02-student.md#기능) FR-01의 정상·만료·재발송·오입력·세션 폐기와 실제 학교 수신을 검증한다.
+- [ ] #1 배포 환경에서 [요구사항](../../docs/features/common.md#c-fr-01-이메일-otp-인증) C-FR-01의 정상·만료·재발송·오입력·세션 폐기와 실제 학교 수신을 검증한다.
 <!-- AC:END -->
 
 ## Implementation Notes

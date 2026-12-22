@@ -3,9 +3,12 @@ import test from "node:test";
 import { createHandler } from "../adapters/http/trpc";
 import { createRunyourWriter } from "../adapters/runyour";
 import { csrfFor, hash } from "../adapters/security";
-import { demoAccounts, demoPrivacyVersion } from "../application/demo";
-import type { DB } from "../application/ports";
-import type { WritingPrompt } from "../application/writing-assistant";
+import {
+  demoAccounts,
+  demoPrivacyVersion,
+} from "../modules/campus/domain/demo-accounts";
+import type { WritingPrompt } from "../modules/meetings/application/writing-assistant";
+import type { DB } from "../transaction";
 
 test("합성 참여자만 동의 후 작성 지원을 호출하고 외부로 보낼 필드를 제한한다", async () => {
   const origin = "http://localhost:3000",
