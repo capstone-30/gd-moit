@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { DB } from "../adapters/db";
-import { cursorPage } from "../adapters/http/pagination";
+import { cursorPage } from "../kernel/pagination";
 import { repositories } from "../adapters/repositories";
-import { listMeetings } from "../application/lists";
 import { runtime } from "../composition";
+import { listMeetings } from "../modules/meetings/application/lists";
 
 process.env.AUTH_SECRET =
   "test-secret-that-is-longer-than-thirty-two-characters";
@@ -67,7 +67,7 @@ test("탐색은 전체 모임을 시간 겹침·최신순으로 페이지화하�
       repositories(db, runtime),
       actor,
       filter,
-      cursorPage({ limit: 1, cursor }, "discovery"),
+      cursorPage({ limit: 1, cursor }),
     );
   const ids: string[] = [];
   let next: string | undefined;
@@ -88,7 +88,7 @@ test("탐색은 전체 모임을 시간 겹침·최신순으로 페이지화하�
     repositories(db, runtime),
     actor,
     { ...filter, membership: "joined" },
-    cursorPage({}, "managed"),
+    cursorPage({}),
   );
   assert.deepEqual(
     managed.data.map((m) => m.id),
@@ -99,7 +99,7 @@ test("탐색은 전체 모임을 시간 겹침·최신순으로 페이지화하�
     repositories(db, runtime),
     actor,
     filter,
-    cursorPage({}, "unset"),
+    cursorPage({}),
   );
   assert.deepEqual(
     unset.data.map((m) => m.id),

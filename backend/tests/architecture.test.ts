@@ -4,9 +4,10 @@ import { dirname, relative, resolve, sep } from "node:path";
 import test from "node:test";
 import { parseSync } from "oxc-parser";
 import { auditOperator } from "../adapters/audit";
-import { deliverDeletions, sendOtp } from "../application/delivery";
-import { changeAccountRole } from "../application/operations";
-import type { DB, Transaction } from "../application/ports";
+import { sendOtp } from "../modules/identity/api";
+import { deliverDeletions } from "../modules/operations/application/delivery";
+import { changeAccountRole } from "../modules/operations/application/operations";
+import type { DB, Transaction } from "../transaction";
 
 const root = resolve(import.meta.dirname, "../..");
 
@@ -79,90 +80,152 @@ async function files(directory: string): Promise<string[]> {
   ).flat();
 }
 
-test("domain/application은 외부 런타임·어댑터·SQL에 의존하지 않는다", async () => {
-  for (const layer of ["domain", "application"]) {
-    for (const file of await files(resolve(root, "backend", layer))) {
-      const source = await readFile(file, "utf8");
-      const parsed = parseSync(file, source);
-      assert.equal(parsed.errors.length, 0, `${file}: parse error`);
-      const allowed =
-        layer === "domain"
-          ? ["backend/domain/", "shared/"]
-          : ["backend/domain/", "backend/application/", "shared/"];
-      function inspect(node: unknown) {
-        if (!node || typeof node !== "object") return;
-        if (Array.isArray(node)) {
-          for (const child of node) inspect(child);
-          return;
-        }
-        const record = node as Record<string, unknown>;
-        const type = record.type;
-        if (
-          type === "ImportDeclaration" ||
-          type === "ExportNamedDeclaration" ||
-          type === "ExportAllDeclaration"
-        ) {
-          const mod = record.source as
-            | { type?: string; value?: unknown }
-            | null
-            | undefined;
-          if (mod) {
-            assert.equal(typeof mod.value, "string");
-            const specifier = mod.value as string;
-            assert.ok(
-              specifier.startsWith("."),
-              `${file}: external dependency ${specifier}`,
-            );
-            // 허용 접두어는 '/' 기준이므로 Windows 경로 구분자도 '/'로 맞춘다(macOS·Linux에서는 변화 없음).
-            const target = relative(root, resolve(dirname(file), specifier))
-              .split(sep)
-              .join("/");
-            assert.ok(
-              allowed.some((prefix) => target.startsWith(prefix)),
-              `${file}: forbidden dependency ${target}`,
-            );
-          }
-        }
-        if (type === "ImportExpression") {
-          assert.fail(`${file}: dynamic dependency`);
-        }
-        if (type === "CallExpression") {
-          const callee = record.callee as { start: number; end: number };
-          const calleeText = source.slice(callee.start, callee.end);
-          assert.ok(
-            !/^(fetch|require)$|\.query$/.test(calleeText),
-            `${file}: direct I/O`,
+// A dependency must point to an earlier module and use its public API.
+const modules: Record<string, { uses: string[]; stores: string[] }> = {
+  campus: { uses: [], stores: ["configuration"] },
+  identity: { uses: ["campus"], stores: ["auth"] },
+  meetings: { uses: ["campus"], stores: ["meetings", "lists", "safety"] },
+  hosted: { uses: ["campus"], stores: ["hostedMeetings"] },
+  profile: { uses: ["campus", "identity", "meetings"], stores: ["profile"] },
+  operations: {
+    uses: ["meetings", "profile", "hosted"],
+    stores: ["operations", "retention"],
+  },
+  demo: {
+    uses: ["campus", "identity", "meetings", "profile", "hosted"],
+    stores: ["demo"],
+  },
+};
+
+test("모듈은 공개 API와 자신의 저장소만 사용하고 내부 계층에 I/O를 두지 않는다", async () => {
+  const order = Object.keys(modules);
+  for (const [index, name] of order.entries()) {
+    for (const dep of modules[name].uses)
+      assert.ok(order.slice(0, index).includes(dep), `${name} -> ${dep}`);
+  }
+  for (const file of await files(resolve(root, "backend"))) {
+    const path = relative(root, file).split(sep).join("/");
+    if (path.startsWith("backend/tests/")) continue;
+    const [, area, owner, layer] = path.split("/");
+    const feature = area === "modules";
+    if (feature) assert.ok(Object.hasOwn(modules, owner), path);
+    const inner = area === "kernel" || (feature && layer !== "adapters");
+    const source = await readFile(file, "utf8");
+    const parsed = parseSync(file, source);
+    assert.equal(parsed.errors.length, 0, path);
+    function allowed(target: string, typeOnly = false) {
+      if (target.startsWith("backend/modules/")) {
+        const [, , other, ...parts] = target.split("/");
+        if (!feature)
+          return (
+            area !== "kernel" &&
+            (parts.join("/") === "api" ||
+              (path === "backend/adapters/repositories.ts" &&
+                parts.join("/") === "adapters/postgres"))
           );
-        }
-        if (type === "MemberExpression") {
-          const object = record.object as { start: number; end: number };
-          assert.notEqual(
-            source.slice(object.start, object.end),
-            "process",
-            `${file}: process dependency`,
+        if (other !== owner)
+          return (
+            layer !== "domain" &&
+            modules[owner].uses.includes(other) &&
+            parts.join("/") === "api"
           );
-        }
-        if (type === "Literal" && typeof record.value === "string") {
-          assert.ok(
-            !/\b(SELECT\s+.+\s+FROM|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b/is.test(
-              record.value,
-            ),
-            `${file}: SQL belongs in an adapter`,
-          );
-        }
-        if (type === "TemplateElement") {
-          const raw = (record.value as { raw?: string } | undefined)?.raw ?? "";
-          assert.ok(
-            !/\b(SELECT\s+.+\s+FROM|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b/is.test(
-              raw,
-            ),
-            `${file}: SQL belongs in an adapter`,
-          );
-        }
-        for (const value of Object.values(record)) inspect(value);
+        if (layer === "domain") return parts[0] === "domain";
+        return !inner || parts[0] !== "adapters";
       }
-      inspect(parsed.program);
+      return (
+        (!inner && !feature) ||
+        target.startsWith("backend/kernel/") ||
+        target.startsWith("shared/") ||
+        (typeOnly && target === "backend/transaction")
+      );
     }
+    function inspect(node: unknown) {
+      if (!node || typeof node !== "object") return;
+      if (Array.isArray(node)) {
+        for (const child of node) inspect(child);
+        return;
+      }
+      const record = node as Record<string, unknown>;
+      const type = record.type;
+      if (
+        type === "ImportDeclaration" ||
+        type === "ExportNamedDeclaration" ||
+        type === "ExportAllDeclaration"
+      ) {
+        const mod = record.source as
+          | { type?: string; value?: unknown }
+          | null
+          | undefined;
+        if (mod) {
+          assert.equal(typeof mod.value, "string");
+          const specifier = mod.value as string;
+          if (!specifier.startsWith(".")) {
+            assert.ok(
+              !inner && !specifier.startsWith("@/"),
+              `${path}: external dependency ${specifier}`,
+            );
+            return;
+          }
+          // 허용 접두어는 '/' 기준이므로 Windows 경로 구분자도 '/'로 맞춘다(macOS·Linux에서는 변화 없음).
+          const target = relative(root, resolve(dirname(file), specifier))
+            .split(sep)
+            .join("/");
+          assert.ok(
+            allowed(target, record.importKind === "type"),
+            `${file}: forbidden dependency ${target}`,
+          );
+        }
+      }
+      if (type === "ImportExpression" && (feature || inner)) {
+        assert.fail(`${file}: dynamic dependency`);
+      }
+      if (inner && type === "CallExpression") {
+        const callee = record.callee as { start: number; end: number };
+        const calleeText = source.slice(callee.start, callee.end);
+        assert.ok(
+          !/^(fetch|require)$|\.query$/.test(calleeText),
+          `${file}: direct I/O`,
+        );
+      }
+      if (
+        type === "MemberExpression" &&
+        (inner || path.startsWith("backend/adapters/http/"))
+      ) {
+        const object = record.object as { start: number; end: number };
+        const receiver = source.slice(object.start, object.end);
+        if (receiver === "db" || receiver === "ctx.db") {
+          const prop = record.property as { name?: string };
+          assert.ok(
+            !record.computed &&
+              prop.name &&
+              (prop.name === "runtime" ||
+                (feature && modules[owner].stores.includes(prop.name))),
+            `${path} -> ${source.slice(record.start as number, record.end as number)}`,
+          );
+        }
+        if (inner)
+          assert.notEqual(receiver, "process", `${file}: process dependency`);
+      }
+      if (inner && type === "Literal" && typeof record.value === "string") {
+        assert.ok(
+          !/\b(SELECT\s+.+\s+FROM|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b/is.test(
+            record.value,
+          ),
+          `${file}: SQL belongs in an adapter`,
+        );
+      }
+      if (inner && type === "TemplateElement") {
+        const raw = (record.value as { raw?: string } | undefined)?.raw ?? "";
+        assert.ok(
+          !/\b(SELECT\s+.+\s+FROM|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b/is.test(
+            raw,
+          ),
+          `${file}: SQL belongs in an adapter`,
+        );
+      }
+      for (const value of Object.values(record)) inspect(value);
+    }
+    inspect(parsed.program);
   }
 });
 

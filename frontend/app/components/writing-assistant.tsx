@@ -1,8 +1,9 @@
 "use client";
 import { useState } from "react";
-import type { MeetingRef } from "../../../shared/contracts";
 import { Form } from "./form";
 import { rpc } from "./trpc";
+
+type MeetingRef = { meetingId: string };
 
 export function WritingAssistant({
   action,

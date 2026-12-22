@@ -1,10 +1,9 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 import type {
   Config,
   Meeting,
-  MeetingActions,
-  MeetingRef,
   MeetingSummary,
 } from "../../../shared/contracts";
 import { meetingTypes } from "../../../shared/meeting-types";
@@ -27,12 +26,13 @@ import {
   declineHints,
   upcomingDateForSlot,
 } from "./coordination-suggestions";
-import { loadAccountContext, useData, usePaginatedData } from "./data";
+import { loadAccountContext, useMeetingComments, useQueryState } from "./data";
 import { DateSlotFields } from "./date-slot-fields";
 import { Form } from "./form";
 import Popup from "./popup";
 import { rpc } from "./trpc";
 import { WritingAssistant } from "./writing-assistant";
+type MeetingRef = { meetingId: string };
 export default function MeetingPage({
   id,
   managed = false,
@@ -42,27 +42,28 @@ export default function MeetingPage({
 }) {
   const listPath = managed ? "/meetings/manage" : "/meetings";
 
-  const load = useCallback(
-    async (signal: AbortSignal) => {
-      const [meeting, context] = await Promise.all([
-        rpc.meetings.detail.query({ meetingId: id }, { signal }),
-        loadAccountContext(signal),
-      ]);
-      // 참여 전·후 모두 모임 학기의 내 가능 시간 등록 여부를 확인해 미등록 안내를 표시한다. 조회 실패는 안내만 생략한다.
-      const times = await rpc.availability.byTerm
-        .query({ termId: meeting.data.termId }, { signal })
-        .catch(() => null);
-      return {
-        ...context,
-        m: meeting.data,
-        version: meeting.etag,
-        actions: meeting.actions,
-        times,
-      };
-    },
-    [id],
-  );
-  const state = useData(load),
+  const state = useQueryState(
+      useQuery({
+        queryKey: ["meetingDetail", id],
+        queryFn: async ({ signal }) => {
+          const [meeting, context] = await Promise.all([
+            rpc.meetings.detail.query({ meetingId: id }, { signal }),
+            loadAccountContext(signal),
+          ]);
+          // 참여 전·후 모두 모임 학기의 내 가능 시간 등록 여부를 확인해 미등록 안내를 표시한다. 조회 실패는 안내만 생략한다.
+          const times = await rpc.availability.byTerm
+            .query({ termId: meeting.data.termId }, { signal })
+            .catch(() => null);
+          return {
+            ...context,
+            m: meeting.data,
+            version: meeting.etag,
+            writingEnabled: meeting.writingEnabled,
+            times,
+          };
+        },
+      }),
+    ),
     d = state.data;
   useEffect(() => {
     if (d && d.m.isMember !== managed)
@@ -146,7 +147,8 @@ export default function MeetingPage({
     const version = d.m.version;
     setNotice((current) => current && { ...current, version });
   });
-  const actions = d?.actions ?? {};
+  const isHost = Boolean(d && d.me.id === d.m.hostId);
+  const ref = { meetingId: id };
   const shownNotice =
     notice && (notice.version === undefined || notice.version === d?.m.version)
       ? notice
@@ -177,19 +179,17 @@ export default function MeetingPage({
               </button>
             </div>
           </Heading>
-          {actions.comments &&
-            actions.addComment &&
-            d.m.type === "reflection" && (
-              <Comments
-                timezone={d.c.school?.timezone ?? "UTC"}
-                read={actions.comments}
-                post={actions.addComment}
-                reflection
-                draft={commentDraft}
-                onDraftChange={setCommentDraft}
-                inputRef={commentInputRef}
-              />
-            )}
+          {d.m.isMember && d.m.type === "reflection" && (
+            <Comments
+              timezone={d.c.school?.timezone ?? "UTC"}
+              read={ref}
+              post={ref}
+              reflection
+              draft={commentDraft}
+              onDraftChange={setCommentDraft}
+              inputRef={commentInputRef}
+            />
+          )}
           <section
             className={`time-banner ${d.m.state === "confirmed" ? "confirmed" : ""}`}
           >
@@ -224,7 +224,7 @@ export default function MeetingPage({
               >
                 {shownNotice.text}
               </p>
-              {shownNotice.showDeclineHints && actions.addComment && (
+              {shownNotice.showDeclineHints && d.m.isMember && (
                 <div className="hint-chips-block">
                   <p className="help">
                     괜찮은 시간대를 한 줄 남기면 다시 맞추기 쉬워요.
@@ -255,8 +255,8 @@ export default function MeetingPage({
                       <Participant
                         member={member}
                         me={d.me.id}
-                        host={d.me.id === d.m.hostId}
-                        actions={actions}
+                        host={isHost}
+                        meetingId={id}
                         listPath={listPath}
                         version={d.version}
                         reload={state.reload}
@@ -288,37 +288,32 @@ export default function MeetingPage({
                     m={d.m}
                     c={d.c}
                     version={d.version}
-                    actions={actions}
-                    host={d.me.id === d.m.hostId}
+                    host={isHost}
                     reload={state.reload}
                     onNotice={announce}
                     picked={picked}
                     onPick={setPicked}
                   />
-                  {actions.writingDraft && (
+                  {d.writingEnabled && (
                     <WritingAssistant
                       key={d.m.id}
-                      action={actions.writingDraft}
+                      action={ref}
                       topic={d.m.topic}
                       type={meetingTypes[d.m.type]}
                       reflection={d.m.type === "reflection"}
-                      onApplyDraft={
-                        actions.addComment ? applyCommentDraft : undefined
-                      }
+                      onApplyDraft={applyCommentDraft}
                     />
                   )}
-                  {actions.comments &&
-                    actions.addComment &&
-                    d.m.type !== "reflection" && (
-                      <Comments
-                        timezone={d.c.school?.timezone ?? "UTC"}
-                        read={actions.comments}
-                        post={actions.addComment}
-                        draft={commentDraft}
-                        onDraftChange={setCommentDraft}
-                        inputRef={commentInputRef}
-                      />
-                    )}
+                  {d.m.type !== "reflection" && (
+                    <Comments
+                      timezone={d.c.school?.timezone ?? "UTC"}
+                      read={ref}
+                      post={ref}
+                      draft={commentDraft}
+                      onDraftChange={setCommentDraft}
+                      inputRef={commentInputRef}
+                    />
+                  )}
                 </>
               )}
             </div>
@@ -335,19 +330,18 @@ export default function MeetingPage({
               {d.m.isMember ? (
                 <>
                   <p>시간 조율과 참여자 코멘트에서 모임을 이어가세요.</p>
-                  {actions.close && (
+                  {isHost ? (
                     <HostActions
-                      close={actions.close}
+                      close={ref}
                       canDelegate={d.m.memberCount > 1}
                     />
-                  )}
-                  {actions.leave && (
+                  ) : (
                     <Popup title="모임 나가기" triggerClassName="button danger">
                       <Form
                         danger
                         label="모임 나가기"
                         submit={async () => {
-                          await rpc.meetings.leave.mutate(actions.leave!);
+                          await rpc.meetings.leave.mutate(ref);
                           return listPath;
                         }}
                       >
@@ -359,11 +353,11 @@ export default function MeetingPage({
                     </Popup>
                   )}
                 </>
-              ) : actions.join ? (
+              ) : d.m.canJoin ? (
                 <Form
                   label="바로 참여하기"
                   submit={async () => {
-                    await rpc.meetings.join.mutate(actions.join!);
+                    await rpc.meetings.join.mutate(ref);
                     return `/meetings/manage/${id}`;
                   }}
                 >
@@ -376,7 +370,7 @@ export default function MeetingPage({
                 개별 가능 시간과 이메일은 공개하지 않습니다. 코멘트는 참여자만
                 볼 수 있습니다.
               </p>
-              {actions.report && (
+              {!isHost && (
                 <Popup title="모임 신고">
                   <Report type="meeting" id={id} />
                 </Popup>
@@ -472,7 +466,6 @@ export function Coordination({
   m,
   c,
   version,
-  actions,
   host,
   reload,
   onNotice,
@@ -482,7 +475,6 @@ export function Coordination({
   m: Meeting;
   c: Config;
   version?: string;
-  actions: MeetingActions;
   host: boolean;
   reload: () => void;
   onNotice: (text: string, showDeclineHints?: boolean) => void;
@@ -526,12 +518,13 @@ export function Coordination({
         </p>
         <Form
           label={m.proposal.myAccepted ? "이미 수락했습니다" : "이 시간 수락"}
-          disabled={!actions.accept}
+          disabled={m.proposal.myAccepted}
           onConflict={reload}
           submit={async () => {
-            if (!actions.accept) return;
+            if (m.proposal!.myAccepted) return;
             await rpc.meetings.accept.mutate({
-              ...actions.accept,
+              meetingId: m.id,
+              proposalId: m.proposal!.id,
               expectedVersion: version,
             });
             reload();
@@ -539,7 +532,7 @@ export function Coordination({
         >
           <p className="help">수락은 학기 가능 시간을 바꾸지 않습니다.</p>
         </Form>
-        {actions.withdraw && (
+        {host ? (
           <Popup title="제안 철회">
             <Form
               danger
@@ -547,7 +540,8 @@ export function Coordination({
               onConflict={reload}
               submit={async () => {
                 await rpc.meetings.withdraw.mutate({
-                  ...actions.withdraw!,
+                  meetingId: m.id,
+                  proposalId: m.proposal!.id,
                   expectedVersion: version,
                 });
                 onNotice(
@@ -562,8 +556,7 @@ export function Coordination({
               </label>
             </Form>
           </Popup>
-        )}
-        {actions.reject && (
+        ) : (
           <Popup title="이 시간은 어려워요" triggerClassName="button">
             <Form
               secondary
@@ -571,7 +564,8 @@ export function Coordination({
               onConflict={reload}
               submit={async () => {
                 await rpc.meetings.reject.mutate({
-                  ...actions.reject!,
+                  meetingId: m.id,
+                  proposalId: m.proposal!.id,
                   expectedVersion: version,
                 });
                 onNotice(
@@ -595,7 +589,7 @@ export function Coordination({
       </section>
     );
   }
-  if (actions.cancelConfirmation)
+  if (host && m.state === "confirmed")
     return (
       <section className="detail-section vertical-card">
         <h2>일정 재조율</h2>
@@ -606,7 +600,7 @@ export function Coordination({
             onConflict={reload}
             submit={async () => {
               await rpc.meetings.cancelConfirmation.mutate({
-                ...actions.cancelConfirmation!,
+                meetingId: m.id,
                 expectedVersion: version,
               });
               onNotice(
@@ -652,8 +646,7 @@ export function Coordination({
         </AppLink>
       </section>
     );
-  const action = actions.confirm ?? actions.propose;
-  const proposal = Boolean(actions.propose);
+  const proposal = !m.intersectionSlots?.length;
   const candidateSlotIds = m.intersectionSlots?.length
     ? m.intersectionSlots
     : (m.nearIntersection?.slots ?? []);
@@ -669,11 +662,7 @@ export function Coordination({
   return (
     <section className="detail-section vertical-card">
       <h2>{proposal ? "대안 시간 제안" : "교집합 시간 확정"}</h2>
-      {!action ||
-      !m.term ||
-      !slots.length ||
-      !range ||
-      range.min > range.max ? (
+      {!m.term || !slots.length || !range || range.min > range.max ? (
         <>
           <p>
             이 모임 학기의 운영 교시·날짜를 사용할 수 없어 조율할 수 없습니다.
@@ -689,7 +678,7 @@ export function Coordination({
           label={proposal ? "시간 제안하기" : "시간 확정하기"}
           submit={async (f) => {
             const input = {
-              ...action,
+              meetingId: m.id,
               date: String(f.get("date")),
               slot: Number(f.get("slot")),
               expectedVersion: version,
@@ -777,16 +766,7 @@ export function Comments({
   const [localBody, setLocalBody] = useState("");
   const body = draft ?? localBody,
     setBody = onDraftChange ?? setLocalBody;
-  const state = usePaginatedData(
-    useCallback(
-      (cursor, signal) =>
-        rpc.meetings.comments.query(
-          { meetingId: read.meetingId, cursor },
-          { signal },
-        ),
-      [read.meetingId],
-    ),
-  );
+  const state = useMeetingComments(read.meetingId);
   const form = (
     <Form
       dirtyGuard
@@ -908,7 +888,7 @@ export function Participant({
   member,
   me,
   host,
-  actions,
+  meetingId,
   listPath,
   version,
   reload,
@@ -917,14 +897,12 @@ export function Participant({
   member: Meeting["members"][number];
   me: string;
   host: boolean;
-  actions: MeetingActions;
+  meetingId: string;
   listPath: string;
   version?: string;
   reload: () => void;
   onNotice?: (text: string) => void;
 }) {
-  const remove = actions.removeMembers?.[member.userId],
-    block = actions.blockMembers?.[member.userId];
   const info = (
     <>
       <span className="avatar" aria-hidden="true">
@@ -957,7 +935,7 @@ export function Participant({
       }
       triggerClassName="participant-row participant-button"
     >
-      {actions.host && (
+      {host && (
         <section className="safety-section">
           <h3>개설자 위임</h3>
           <Form
@@ -965,7 +943,7 @@ export function Participant({
             onConflict={reload}
             submit={async () => {
               await rpc.meetings.transferHost.mutate({
-                ...actions.host!,
+                meetingId,
                 userId: member.userId,
                 expectedVersion: version,
               });
@@ -983,14 +961,17 @@ export function Participant({
           </Form>
         </section>
       )}
-      {remove && (
+      {host && (
         <section className="safety-section">
           <h3>참여자 내보내기</h3>
           <Form
             danger
             label="참여자 내보내기"
             submit={async () => {
-              await rpc.meetings.removeMember.mutate(remove);
+              await rpc.meetings.removeMember.mutate({
+                meetingId,
+                userId: member.userId,
+              });
               reload();
             }}
           >
@@ -1000,35 +981,31 @@ export function Participant({
           </Form>
         </section>
       )}
-      {actions.reportMember && (
-        <section className="safety-section">
-          <h3>사용자 신고</h3>
-          <Report type="user" id={member.userId} secondary={host} />
-        </section>
-      )}
-      {block && (
-        <section className="safety-section">
-          <h3>사용자 차단</h3>
-          <Form
-            danger
-            label="사용자 차단"
-            submit={async (f) => {
-              if (f.get("block") !== "on") return;
-              await rpc.safety.block.mutate(block);
-              if (host) reload();
-              else return listPath;
-            }}
-          >
-            <label className="check-line">
-              <input type="checkbox" name="block" required />
-              <span>
-                차단하면 상대 모임이 숨겨집니다. 공동 모임에서는 내가 개설자면
-                상대를 내보내고, 아니면 내가 나갑니다.
-              </span>
-            </label>
-          </Form>
-        </section>
-      )}
+      <section className="safety-section">
+        <h3>사용자 신고</h3>
+        <Report type="user" id={member.userId} secondary={host} />
+      </section>
+      <section className="safety-section">
+        <h3>사용자 차단</h3>
+        <Form
+          danger
+          label="사용자 차단"
+          submit={async (f) => {
+            if (f.get("block") !== "on") return;
+            await rpc.safety.block.mutate({ userId: member.userId });
+            if (host) reload();
+            else return listPath;
+          }}
+        >
+          <label className="check-line">
+            <input type="checkbox" name="block" required />
+            <span>
+              차단하면 상대 모임이 숨겨집니다. 공동 모임에서는 내가 개설자면
+              상대를 내보내고, 아니면 내가 나갑니다.
+            </span>
+          </label>
+        </Form>
+      </section>
     </Popup>
   );
 }

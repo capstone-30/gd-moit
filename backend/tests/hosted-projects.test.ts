@@ -7,8 +7,8 @@ import {
   publishProjectNotice,
   renameProject,
   updateProjectNotice,
-} from "../application/hosted-meetings";
-import type { DB } from "../application/ports";
+} from "../modules/hosted/application/hosted-meetings";
+import type { DB } from "../transaction";
 
 test("프로젝트 상세는 본인 학교·담당자 권한으로 조회하고 필요한 정보만 반환한다", async () => {
   const actor = {

@@ -16,7 +16,7 @@ END = "<!-- doc-standard:end -->"
 MARK_RE = re.compile(r"<!-- doc-standard:start[^\n]*-->\n.*?<!-- doc-standard:end -->", re.S)
 
 AGENTS_BLOCK = """\
-작업 전 [요구사항]({FUNC_ENTRY})과 [기술 구조](docs/architecture/01-architecture.md)를 순서대로 읽는다. 두 문서가 충돌하면 요구사항을 우선한다.
+작업 전 [요구사항]({FUNC_ENTRY})과 [기술 구조](docs/architecture/overview.md)를 순서대로 읽는다. 두 문서가 충돌하면 요구사항을 우선한다.
 
 [문서 목차](docs/README.md)에서 작업에 필요한 자료를 찾고, 문서를 수정할 때는 [작성·관리 기준](docs/development/documentation.md)을 따른다."""
 
@@ -28,11 +28,20 @@ SKIP_DIRS = {".git", "node_modules", ".venv", "venv", ".runtime", ".pytest_cache
              ".gradle", ".next", "dist", "target", "site-packages", "__pycache__", ".idea"}
 LINK_RE = re.compile(r"!?\[(?:[^\]\[]|\[[^\]]*\])*\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
 NAV_RE = re.compile(r"^\[[^\]]+\]\([^)#][^)]*\)(\s*·\s*\[[^\]]+\]\([^)]+\))+\s*$")
-NUM_RE = re.compile(r"^(\d{2})-.+\.md$")
+FILE_RE = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.md")
+TOPICS = {
+    "README.md": "문서 목차",
+    "features/requirements.md": "요구사항",
+    "architecture/overview.md": "기술 구조",
+    "development/verification.md": "검증 기준",
+    "development/documentation.md": "문서 작성과 관리",
+    "operations/deploy.md": "배포 가이드",
+    "decisions/README.md": "설계 결정",
+}
 
 
 def render(tpl, root):
-    entry = "docs/features/01-requirements.md"
+    entry = "docs/features/requirements.md"
     if not os.path.isfile(os.path.join(root, entry)):
         entry = "docs/features/README.md"
     return tpl.replace("{FUNC_ENTRY}", entry)
@@ -101,9 +110,9 @@ def check(root):
     rel = lambda p: os.path.relpath(p, root)
     docs_dir = os.path.join(root, "docs")
 
-    # 1. 공통 구조와 번호를 매긴 명세의 순서
-    for name in ("docs/README.md", "docs/architecture/01-architecture.md",
-                 "docs/development/01-verification.md"):
+    # 1. 공통 구조와 문서 이름
+    for name in ("docs/README.md", "docs/architecture/overview.md",
+                 "docs/development/verification.md", "docs/development/documentation.md"):
         if not os.path.isfile(os.path.join(root, name)):
             errors.append(f"필수 문서 없음: {name}")
     if not os.path.isfile(os.path.join(docs_dir, "README.md")):
@@ -121,12 +130,22 @@ def check(root):
         if not os.path.isdir(folder):
             errors.append(f"필수 폴더 없음: docs/{cat}")
             continue
-        for path, _, names in os.walk(folder):
-            numbers = sorted(int(m[1]) for name in names if (m := NUM_RE.match(name)))
-            if numbers != list(range(1, len(numbers) + 1)):
-                errors.append(f"{rel(path)}: 명세 번호가 01부터 연속이 아니다 {numbers}")
-            if len(numbers) >= 2 and "README.md" not in names:
-                errors.append(f"{rel(path)}: 명세 목차 README.md가 필요하다")
+
+    first = next(body_lines(index), (0, ""))[1]
+    project = first.removeprefix("# 문서 목차 — ").strip()
+    if not project or first != f"# 문서 목차 — {project}":
+        errors.append("docs/README.md: 첫 제목은 '# 문서 목차 — 프로젝트명' 형식이어야 한다")
+    for f in md_files(docs_dir):
+        name = os.path.basename(f)
+        if name != "README.md" and not FILE_RE.fullmatch(name):
+            errors.append(f"{rel(f)}: 파일명은 순번 없이 영문 소문자와 하이픈으로 쓴다")
+        path = os.path.relpath(f, docs_dir).replace(os.sep, "/")
+        title = next(body_lines(f), (0, ""))[1]
+        topic = TOPICS.get(path)
+        if topic and title != f"# {topic} — {project}":
+            errors.append(f"{rel(f)}: 첫 제목은 '# {topic} — {project}'이어야 한다")
+        elif not topic and not re.fullmatch(r"# (?!\d+(?:[.)-]|\s))\S.* — " + re.escape(project), title):
+            errors.append(f"{rel(f)}: 순번 없이 '# 문서 주제 — {project}' 형식으로 쓴다")
 
     # 2. 링크·앵커, 역참조 수집
     linked = set()
@@ -156,7 +175,7 @@ def check(root):
             errors.append(f"{r}: 어느 문서에서도 링크하지 않는다(분류 목차나 관련 문서에 등록)")
 
     # 4. 기술 구조 절 순서
-    arch = os.path.join(docs_dir, "architecture", "01-architecture.md")
+    arch = os.path.join(docs_dir, "architecture", "overview.md")
     if os.path.isfile(arch):
         h2 = [s[3:].strip() for _, s in body_lines(arch) if s.startswith("## ")]
         head = ["아키텍처와 경계", "소스 구조"]

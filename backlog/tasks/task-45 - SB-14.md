@@ -4,9 +4,9 @@ title: '[SB-14] 서버 권한·입력 경계 구현'
 status: Done
 assignee: []
 created_date: '2026-09-29T10:14:48Z'
-updated_date: '2026-12-19T14:25:12Z'
+updated_date: '2026-12-21T15:11:49Z'
 field_updated_at:
-  content: '2026-12-19T14:25:12.450Z'
+  content: '2026-12-21T15:11:49.133Z'
 labels:
   - SB
 dependencies: []
@@ -23,7 +23,7 @@ ordinal: 45000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 [요구사항](../../docs/features/01-common.md#로그인계정-유형)·입력·CSRF·참여/개설자/담당자 권한과 비공개 정보 미노출을 자동 검증한다.
+- [x] #1 [요구사항](../../docs/features/common.md#로그인계정-유형)·입력·CSRF·참여/개설자/담당자 권한과 비공개 정보 미노출을 자동 검증한다.
 <!-- AC:END -->
 
 ## Implementation Notes

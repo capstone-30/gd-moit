@@ -4,9 +4,9 @@ title: '[SB-24] 상태 재검증·동시성 처리'
 status: Done
 assignee: []
 created_date: '2026-09-29T10:15:06Z'
-updated_date: '2026-12-19T14:25:12Z'
+updated_date: '2026-12-21T15:11:49Z'
 field_updated_at:
-  content: '2026-12-19T14:25:12.756Z'
+  content: '2026-12-21T15:11:49.643Z'
 labels:
   - SB
 dependencies: []
@@ -23,7 +23,7 @@ ordinal: 51000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 [요구사항](../../docs/features/02-student.md#조율-규칙)의 확정 방식별 재검증, 마지막 자리 경합·중복 수락·ETag 충돌·차단/탈퇴 경합을 자동 검증한다.
+- [x] #1 [요구사항](../../docs/features/student.md#조율-규칙)의 확정 방식별 재검증, 마지막 자리 경합·중복 수락·ETag 충돌·차단/탈퇴 경합을 자동 검증한다.
 <!-- AC:END -->
 
 ## Implementation Notes

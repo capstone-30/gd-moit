@@ -4,9 +4,9 @@ title: '[PB-09] 개설자와 참여자로서 합의된 날짜·교시를 확정�
 status: In review
 assignee: []
 created_date: '2026-09-29T10:13:50Z'
-updated_date: '2026-12-19T14:25:11Z'
+updated_date: '2026-12-27T05:36:36Z'
 field_updated_at:
-  content: '2026-12-19T14:25:11.443Z'
+  content: '2026-12-27T05:36:36.091Z'
 labels:
   - PB
 dependencies: []
@@ -22,7 +22,7 @@ ordinal: 25000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [요구사항](../../docs/features/02-student.md#조율-규칙)
+- [ ] #1 [요구사항](../../docs/features/student.md#조율-규칙) 교집합은 개설자가 확정하고 대안은 전원 수락 시에만 확정된다. 거절하면 미정으로 돌아간다.
 <!-- AC:END -->
 
 ## Implementation Notes

@@ -1,37 +1,31 @@
 import { z } from "zod";
-import type { HostedMeetingActions } from "../../../shared/contracts";
-import {
-  type HostedActivityType,
-  hostedActivities,
-} from "../../../shared/hosted-activities";
-import * as hosted from "../../application/hosted-meetings";
-import * as check from "./input";
-import { cursorPage } from "./pagination";
+import { requireThat } from "../../kernel/errors";
+import { cursorPage } from "../../kernel/pagination";
+import * as hosted from "../../modules/hosted/api";
 import {
   authenticated,
   expectedVersion,
   meetingRef,
   paging,
 } from "./procedure";
+import {
+  activityDocumentsSchema,
+  hostedMeetingBatchSchema,
+  hostedNoticeContentSchema,
+  hostedNoticeSchema,
+  hostedNoticeUpdateSchema,
+  hostedProjectSchema,
+  hostedProjectTitleSchema,
+  hostedScheduleSchema,
+} from "./schemas";
 
 const project = z.strictObject({ projectId: z.guid() });
 const notice = project.extend({ noticeId: z.guid() });
-const content = z.strictObject({
-  title: z.string(),
-  body: z.string(),
-  documentRequirements: z
-    .strictObject({ activity: z.boolean(), expenses: z.boolean() })
-    .optional(),
-});
 export const projects = {
   list: authenticated
     .input(paging)
     .query(({ ctx, input }) =>
-      hosted.projects(
-        ctx.db,
-        ctx.actor,
-        cursorPage(input, `projects:${ctx.actor.id}`),
-      ),
+      hosted.projects(ctx.db, ctx.actor, cursorPage(input)),
     ),
   detail: authenticated
     .input(project)
@@ -39,26 +33,14 @@ export const projects = {
       hosted.projectDetail(ctx.db, ctx.actor, input.projectId),
     ),
   create: authenticated
-    .input(
-      z.strictObject({
-        title: z.string().optional(),
-        activityType: z
-          .enum(Object.keys(hostedActivities) as HostedActivityType[])
-          .optional(),
-      }),
-    )
+    .input(hostedProjectSchema)
     .mutation(({ ctx, input }) =>
-      hosted.createProject(ctx.db, ctx.actor, check.hostedProject(input)),
+      hosted.createProject(ctx.db, ctx.actor, input),
     ),
   rename: authenticated
-    .input(project.extend({ title: z.string(), previousTitle: z.string() }))
+    .input(project.extend(hostedProjectTitleSchema.shape))
     .mutation(({ ctx, input: { projectId, ...value } }) =>
-      hosted.renameProject(
-        ctx.db,
-        ctx.actor,
-        projectId,
-        check.hostedProjectTitle(value),
-      ),
+      hosted.renameProject(ctx.db, ctx.actor, projectId, value),
     ),
   delete: authenticated
     .input(project)
@@ -66,21 +48,11 @@ export const projects = {
       hosted.deleteProject(ctx.db, ctx.actor, input.projectId),
     ),
   createMeetings: authenticated
-    .input(
-      project.extend({
-        // 행 번호를 오류에 포함하도록 일괄 입력 검증기를 사용한다.
-        meetings: z.custom<{ title: string; studentEmails: string[] }[]>(
-          Array.isArray,
-        ),
-      }),
-    )
+    .input(project.extend(hostedMeetingBatchSchema.shape))
     .mutation(({ ctx, input }) =>
-      hosted.createBatch(
-        ctx.db,
-        ctx.actor,
-        input.projectId,
-        check.hostedMeetingBatch({ meetings: input.meetings }),
-      ),
+      hosted.createBatch(ctx.db, ctx.actor, input.projectId, {
+        meetings: input.meetings,
+      }),
     ),
   notices: authenticated
     .input(project.extend(paging.shape))
@@ -89,7 +61,7 @@ export const projects = {
         ctx.db,
         ctx.actor,
         input.projectId,
-        cursorPage(input, `project-notices:${ctx.actor.id}:${input.projectId}`),
+        cursorPage(input),
       ),
     ),
   notice: authenticated
@@ -103,33 +75,14 @@ export const projects = {
       ),
     ),
   publish: authenticated
-    .input(project.extend(content.shape))
+    .input(project.extend(hostedNoticeContentSchema.shape))
     .mutation(({ ctx, input: { projectId, ...value } }) =>
-      hosted.publishProjectNotice(
-        ctx.db,
-        ctx.actor,
-        projectId,
-        check.hostedNoticeContent(value),
-      ),
+      hosted.publishProjectNotice(ctx.db, ctx.actor, projectId, value),
     ),
   updateNotice: authenticated
-    .input(
-      notice.extend({
-        ...content.shape,
-        version: z.number(),
-        documentRequirements: content.shape.documentRequirements
-          .unwrap()
-          .nullable(),
-      }),
-    )
+    .input(notice.extend(hostedNoticeUpdateSchema.shape))
     .mutation(({ ctx, input: { projectId, noticeId, ...value } }) =>
-      hosted.updateProjectNotice(
-        ctx.db,
-        ctx.actor,
-        projectId,
-        noticeId,
-        check.hostedNoticeUpdate(value),
-      ),
+      hosted.updateProjectNotice(ctx.db, ctx.actor, projectId, noticeId, value),
     ),
   deleteNotice: authenticated
     .input(notice.extend({ expectedVersion }))
@@ -147,25 +100,11 @@ export const hostedMeetings = {
   list: authenticated
     .input(paging.extend({ projectId: z.guid().optional() }))
     .query(({ ctx, input }) =>
-      hosted.list(
-        ctx.db,
-        ctx.actor,
-        cursorPage(input, `hosted:${ctx.actor.id}:${input.projectId ?? ""}`),
-        input.projectId,
-      ),
+      hosted.list(ctx.db, ctx.actor, cursorPage(input), input.projectId),
     ),
   detail: authenticated.input(meetingRef).query(async ({ ctx, input }) => {
     const data = await hosted.detail(ctx.db, ctx.actor, input.meetingId);
-    const actions: HostedMeetingActions = { notices: input };
-    if (ctx.actor.role === "institution") {
-      actions.close = input;
-      actions.publishNotice = input;
-    } else if (data.isMember) {
-      actions.leave = input;
-      if (data.canSchedule) actions.schedule = input;
-      if (data.canSubmit) actions.submit = input;
-    }
-    return { data, actions };
+    return { data };
   }),
   close: authenticated
     .input(meetingRef)
@@ -179,25 +118,21 @@ export const hostedMeetings = {
     ),
   schedule: authenticated
     .input(
-      meetingRef.extend({
-        date: z.string(),
-        slot: z.number(),
-        placeId: z.guid(),
-        expectedVersion,
-      }),
+      meetingRef.extend(hostedScheduleSchema.shape).extend({ expectedVersion }),
     )
     .mutation(({ ctx, input: { meetingId, expectedVersion, ...value } }) =>
       hosted.schedule(
         ctx.db,
         ctx.actor,
         meetingId,
-        check.hostedSchedule(value),
+        value,
         expectedVersion ?? null,
       ),
     ),
   submit: authenticated
     .input(
-      meetingRef.extend({
+      z.strictObject({
+        meetingId: z.guid(),
         expectedVersion,
         content: z.string().optional(),
         outcome: z.string().optional(),
@@ -212,15 +147,17 @@ export const hostedMeetings = {
           .optional(),
       }),
     )
-    .mutation(({ ctx, input: { meetingId, expectedVersion, ...value } }) =>
-      hosted.submit(
+    .mutation(({ ctx, input: { meetingId, expectedVersion, ...value } }) => {
+      const parsed = activityDocumentsSchema.safeParse(value);
+      requireThat(parsed.success, 400, "INVALID_INPUT");
+      return hosted.submit(
         ctx.db,
         ctx.actor,
         meetingId,
-        check.activityDocuments(value),
+        parsed.data,
         expectedVersion ?? null,
-      ),
-    ),
+      );
+    }),
   download: authenticated
     .input(
       meetingRef.extend({
@@ -240,12 +177,7 @@ export const hostedMeetings = {
   notices: authenticated
     .input(meetingRef.extend(paging.shape))
     .query(({ ctx, input }) =>
-      hosted.notices(
-        ctx.db,
-        ctx.actor,
-        input.meetingId,
-        cursorPage(input, `notices:${ctx.actor.id}:${input.meetingId}`),
-      ),
+      hosted.notices(ctx.db, ctx.actor, input.meetingId, cursorPage(input)),
     ),
   notice: authenticated
     .input(meetingRef.extend({ noticeId: z.guid() }))
@@ -253,8 +185,8 @@ export const hostedMeetings = {
       hosted.noticeDetail(ctx.db, ctx.actor, input.meetingId, input.noticeId),
     ),
   publish: authenticated
-    .input(content.extend({ meetingIds: z.array(z.guid()) }))
+    .input(hostedNoticeSchema)
     .mutation(({ ctx, input }) =>
-      hosted.publishNotice(ctx.db, ctx.actor, check.hostedNotice(input)),
+      hosted.publishNotice(ctx.db, ctx.actor, input),
     ),
 };

@@ -1,29 +1,34 @@
 ---
 id: TASK-52
 title: '[SB-25] 참여자 코멘트 연동'
-status: In progress
+status: Backlog
 assignee: []
 created_date: '2026-09-29T10:15:09Z'
-updated_date: '2026-12-19T14:25:12Z'
+updated_date: '2026-12-27T05:46:51Z'
 field_updated_at:
-  content: '2026-12-19T14:25:12.807Z'
+  status: '2026-12-27T05:38:02.641Z'
+  content: '2026-12-27T05:46:51.890Z'
 labels:
   - SB
-dependencies: []
+dependencies:
+  - TASK-49
 priority: high
 ordinal: 52000
+workflow_history:
+  - at: '2026-12-27T05:38:02Z'
+    from: In progress
+    status: Backlog
 ---
 
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
 - 제품 PB: 11
-- 선행: SB-14, SB-22, SB-15
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 배포 환경에서 [요구사항](../../docs/features/02-student.md#기능) FR-07 참여자 코멘트·새로고침·비참여자/담당자 거부를 검증한다.
+- [ ] #1 배포 환경에서 [요구사항](../../docs/features/student.md#기능) S-FR-06 참여자 코멘트·새로고침·비참여자/담당자 거부를 검증한다.
 <!-- AC:END -->
 
 ## Implementation Notes

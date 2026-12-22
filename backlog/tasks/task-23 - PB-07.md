@@ -4,9 +4,9 @@ title: '[PB-07] 학생으로서 관심사와 내 시간에 맞는 모임을 찾�
 status: In progress
 assignee: []
 created_date: '2026-09-29T10:13:45Z'
-updated_date: '2026-12-19T14:25:11Z'
+updated_date: '2026-12-27T05:36:35Z'
 field_updated_at:
-  content: '2026-12-19T14:25:11.343Z'
+  content: '2026-12-27T05:36:35.766Z'
 labels:
   - PB
 dependencies: []
@@ -22,7 +22,7 @@ ordinal: 23000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [요구사항](../../docs/features/02-student.md#기능)
+- [ ] #1 [요구사항](../../docs/features/student.md#기능) S-FR-03에 따라 미참여 모임 중 시간이 겹치는 그룹이 먼저 나오고 중복 참여와 정원 초과는 거부된다.
 <!-- AC:END -->
 
 ## Implementation Notes
