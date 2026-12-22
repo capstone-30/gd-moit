@@ -4,9 +4,9 @@ title: '[SB-23] 교집합·시간 확정 연동'
 status: Done
 assignee: []
 created_date: '2026-09-29T10:15:03Z'
-updated_date: '2026-12-19T14:25:12Z'
+updated_date: '2026-12-21T15:11:49Z'
 field_updated_at:
-  content: '2026-12-19T14:25:12.705Z'
+  content: '2026-12-21T15:11:49.558Z'
 labels:
   - SB
 dependencies: []
@@ -23,7 +23,7 @@ ordinal: 50000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 [요구사항](../../docs/features/02-student.md#조율-규칙)의 교집합 조회·확정·대안·전원 수락·날짜 경계·권한을 자동 검증한다.
+- [x] #1 [요구사항](../../docs/features/student.md#조율-규칙)의 교집합 조회·확정·대안·전원 수락·날짜 경계·권한을 자동 검증한다.
 <!-- AC:END -->
 
 ## Implementation Notes

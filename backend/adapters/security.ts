@@ -5,8 +5,8 @@ import {
   randomBytes,
   timingSafeEqual,
 } from "node:crypto";
-import { requireThat } from "../domain/errors";
-export function secret() {
+import { requireThat } from "../kernel/errors";
+function secret() {
   const value = process.env.AUTH_SECRET;
   requireThat(value && value.length >= 32, 503, "REGISTRATION_UNAVAILABLE");
   return value;

@@ -50,7 +50,6 @@ jobs:
           cache: pnpm
       # 운영 서버의 마이그레이션·보존 작업이 tsx로 실행되므로 devDependencies까지 포함한다.
       - run: pnpm install --frozen-lockfile
-      - run: rustup target add wasm32-unknown-unknown --toolchain stable
       - run: pnpm run build
       - id: pack
         run: |
@@ -58,7 +57,7 @@ jobs:
           tar --create --gzip --file "${RUNNER_TEMP}/release.tar.gz" \
             --exclude=./.git --exclude=./.github --exclude=./docs \
             --exclude=./frontend/.next/cache --exclude='./frontend/.env*' \
-            --exclude=./frontend/wasm --exclude=./frontend/tests --exclude=./backend/tests \
+            --exclude=./frontend/tests --exclude=./backend/tests \
             .
           echo "sha256=$(sha256sum "${RUNNER_TEMP}/release.tar.gz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           du -h "${RUNNER_TEMP}/release.tar.gz"

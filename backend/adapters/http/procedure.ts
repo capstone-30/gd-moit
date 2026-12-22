@@ -1,12 +1,51 @@
 import "server-only";
 import { initTRPC, type TRPC_ERROR_CODE_KEY, TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { type Account, session } from "../../application/auth";
-import type { Challenge, DB, Transaction } from "../../application/ports";
-import type { WritingProvider } from "../../application/writing-assistant";
-import { ApiError, messages, requireThat } from "../../domain/errors";
+import { ApiError, messages, requireThat } from "../../kernel/errors";
+import {
+  type Account,
+  type Challenge,
+  session,
+} from "../../modules/identity/api";
+import type { WritingProvider } from "../../modules/meetings/api";
+import type { DB, Transaction } from "../../transaction";
 import { checkCsrf } from "../security";
-import { body } from "./input";
+
+const maxBodyBytes = 16384;
+
+export async function body(request: Request, limit = maxBodyBytes) {
+  if (Number(request.headers.get("content-length") ?? 0) > limit) {
+    throw new ApiError(413, "PAYLOAD_TOO_LARGE");
+  }
+  if (request.body === null) return;
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > limit) {
+      await reader.cancel();
+      throw new ApiError(413, "PAYLOAD_TOO_LARGE");
+    }
+    chunks.push(value);
+  }
+  if (!size) return;
+
+  requireThat(
+    request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() ===
+      "application/json",
+    415,
+    "UNSUPPORTED_MEDIA_TYPE",
+  );
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    throw new ApiError(400, "INVALID_INPUT");
+  }
+}
 
 export type Services = {
   transaction: Transaction;
@@ -23,6 +62,12 @@ type Context = Services & {
 export const t = initTRPC.context<Context>().create({
   errorFormatter({ shape, error, ctx }) {
     const cause = error.cause instanceof ApiError ? error.cause : undefined;
+    const zodPath =
+      error.cause instanceof z.ZodError ? error.cause.issues[0]?.path : null;
+    const zodRow =
+      zodPath?.[0] === "meetings" && typeof zodPath[1] === "number"
+        ? zodPath[1] + 1
+        : undefined;
     const appCode =
       cause?.code ??
       (error.code === "NOT_FOUND"
@@ -40,7 +85,7 @@ export const t = initTRPC.context<Context>().create({
         httpStatus: shape.data.httpStatus,
         appCode,
         requestId: ctx?.requestId,
-        row: cause?.row,
+        row: cause?.row ?? zodRow,
         retryAfter: cause?.retryAfter,
       },
     };

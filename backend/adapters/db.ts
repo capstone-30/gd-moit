@@ -1,6 +1,6 @@
 import "server-only";
 import { Pool, type PoolClient, types } from "pg";
-import { ApiError } from "../domain/errors";
+import { ApiError } from "../kernel/errors";
 import { logError } from "./log";
 
 // Dates are school-local dates, never converted through the host timezone.

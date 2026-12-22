@@ -4,9 +4,9 @@ title: '[SB-41] 모임 탐색·관리 분리와 로그인·목록 UI 개선'
 status: In progress
 assignee: []
 created_date: '2026-10-15T02:51:03Z'
-updated_date: '2026-12-19T14:25:13Z'
+updated_date: '2026-12-21T15:11:51Z'
 field_updated_at:
-  content: '2026-12-19T14:25:13.748Z'
+  content: '2026-12-21T15:11:51.095Z'
 labels:
   - SB
 dependencies: []
@@ -23,7 +23,7 @@ ordinal: 70000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [요구사항](../../docs/features/01-common.md#로그인계정-유형)의 탐색·개설·모임 관리 역할 분리와 개설/참여 후 관리 이동, [디자인 기준](../../docs/features/04-design.md)의 로그인 단계·목록/내비게이션을 구현하고 최신 CI·기기 검증을 통과한다.
+- [ ] #1 [요구사항](../../docs/features/common.md#로그인계정-유형)의 탐색·개설·모임 관리 역할 분리와 개설/참여 후 관리 이동, [디자인 기준](../../docs/features/design.md)의 로그인 단계·목록/내비게이션을 구현하고 최신 CI·기기 검증을 통과한다.
 <!-- AC:END -->
 
 ## Implementation Notes

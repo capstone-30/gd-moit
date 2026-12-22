@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import type { AccessAudit } from "../application/ports";
-import { requireThat } from "../domain/errors";
+import { requireThat } from "../kernel/errors";
+import type { AccessAudit } from "../modules/operations/api";
 
 export function auditOperator(): AccessAudit {
   const operatorId = process.env.OPERATOR_ID,

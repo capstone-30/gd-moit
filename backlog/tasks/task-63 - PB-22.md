@@ -4,9 +4,9 @@ title: '[PB-22] 배정된 학생은 활동 일정·서류를 제출하고 담당
 status: In review
 assignee: []
 created_date: '2026-10-15T02:50:53Z'
-updated_date: '2026-12-19T14:25:13Z'
+updated_date: '2026-12-21T15:11:50Z'
 field_updated_at:
-  content: '2026-12-19T14:25:13.376Z'
+  content: '2026-12-21T15:11:50.497Z'
 labels:
   - PB
 dependencies: []
@@ -22,7 +22,7 @@ ordinal: 63000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [요구사항](../../docs/features/03-institution.md#대학-주관-모임제출-서류)
+- [ ] #1 [요구사항](../../docs/features/institution.md#대학-주관-모임제출-서류)
 <!-- AC:END -->
 
 ## Implementation Notes

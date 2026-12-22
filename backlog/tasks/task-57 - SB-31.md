@@ -4,9 +4,9 @@ title: '[SB-31] 배포 환경 E2E 검증'
 status: Backlog
 assignee: []
 created_date: '2026-09-29T10:15:23Z'
-updated_date: '2026-12-19T14:25:13Z'
+updated_date: '2026-12-21T15:11:50Z'
 field_updated_at:
-  content: '2026-12-19T14:25:13.067Z'
+  content: '2026-12-21T15:11:50.068Z'
 labels:
   - SB
 dependencies: []
@@ -33,5 +33,5 @@ ordinal: 57000
 
 차단: 실제 배포·메일·운영 고지 검증 전. 합성 데모·CI를 실제 학교 인증 근거로 사용하지 않음.
 
-근거: [구현 계획](../../docs/architecture/01-architecture.md)
+근거: [기술 구조](../../docs/architecture/overview.md)
 <!-- SECTION:NOTES:END -->

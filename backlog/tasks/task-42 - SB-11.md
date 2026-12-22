@@ -4,9 +4,9 @@ title: '[SB-11] 환경·운영 설정 구현'
 status: In progress
 assignee: []
 created_date: '2026-09-29T10:14:39Z'
-updated_date: '2026-12-19T14:25:12Z'
+updated_date: '2026-12-21T15:11:48Z'
 field_updated_at:
-  content: '2026-12-19T14:25:12.298Z'
+  content: '2026-12-21T15:11:48.964Z'
 labels:
   - SB
 dependencies: []
@@ -23,7 +23,7 @@ ordinal: 42000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [요구사항](../../docs/features/01-common.md#출시-조건)에 따른 설정 누락 시 가입 차단과 실제 환경별 운영 설정을 검증한다.
+- [ ] #1 [요구사항](../../docs/features/common.md#출시-조건)에 따른 설정 누락 시 가입 차단과 실제 환경별 운영 설정을 검증한다.
 <!-- AC:END -->
 
 ## Implementation Notes

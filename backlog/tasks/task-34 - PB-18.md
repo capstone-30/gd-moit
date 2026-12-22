@@ -4,9 +4,9 @@ title: '[PB-18] 세부 태그·추천으로 관심 모임 탐색 지원'
 status: Backlog
 assignee: []
 created_date: '2026-09-29T10:14:17Z'
-updated_date: '2026-12-19T14:25:11Z'
+updated_date: '2026-12-21T15:11:48Z'
 field_updated_at:
-  content: '2026-12-19T14:25:11.894Z'
+  content: '2026-12-21T15:11:48.293Z'
 labels:
   - PB
 dependencies: []
@@ -22,7 +22,7 @@ ordinal: 34000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [요구사항](../../docs/features/01-common.md#범위)
+- [ ] #1 [요구사항](../../docs/features/common.md#범위)
 <!-- AC:END -->
 
 ## Implementation Notes

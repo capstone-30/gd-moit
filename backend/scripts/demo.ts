@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { pool } from "../adapters/db";
-import { seedDemo } from "../application/demo";
 import { transaction } from "../composition";
-import { demoMode } from "../domain/demo";
-import { requireThat } from "../domain/errors";
+import { requireThat } from "../kernel/errors";
+import { demoMode } from "../modules/campus/api";
+import { seedDemo } from "../modules/demo/api";
 import { run } from "./run";
 
 await run("DEMO_SETUP_FAILED", async () => {

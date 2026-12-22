@@ -4,9 +4,9 @@ title: '[SB-35] 여유시 기능 선정'
 status: Backlog
 assignee: []
 created_date: '2026-09-29T10:15:34Z'
-updated_date: '2026-12-19T14:25:13Z'
+updated_date: '2026-12-21T15:11:50Z'
 field_updated_at:
-  content: '2026-12-19T14:25:13.273Z'
+  content: '2026-12-21T15:11:50.319Z'
 labels:
   - SB
 dependencies: []
@@ -23,7 +23,7 @@ ordinal: 61000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [요구사항](../../docs/features/01-common.md#범위)의 여유시 후보 중 남은 용량에 맞춰 인수 조건·담당·기간을 확정한다.
+- [ ] #1 [요구사항](../../docs/features/common.md#범위)의 여유시 후보 중 남은 용량에 맞춰 인수 조건·담당·기간을 확정한다.
 <!-- AC:END -->
 
 ## Implementation Notes

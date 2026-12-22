@@ -4,9 +4,9 @@ title: '[SB-25] 참여자 코멘트 연동'
 status: In progress
 assignee: []
 created_date: '2026-09-29T10:15:09Z'
-updated_date: '2026-12-19T14:25:12Z'
+updated_date: '2026-12-21T15:11:49Z'
 field_updated_at:
-  content: '2026-12-19T14:25:12.807Z'
+  content: '2026-12-21T15:11:49.728Z'
 labels:
   - SB
 dependencies: []
@@ -23,7 +23,7 @@ ordinal: 52000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 배포 환경에서 [요구사항](../../docs/features/02-student.md#기능) FR-07 참여자 코멘트·새로고침·비참여자/담당자 거부를 검증한다.
+- [ ] #1 배포 환경에서 [요구사항](../../docs/features/student.md#기능) FR-07 참여자 코멘트·새로고침·비참여자/담당자 거부를 검증한다.
 <!-- AC:END -->
 
 ## Implementation Notes

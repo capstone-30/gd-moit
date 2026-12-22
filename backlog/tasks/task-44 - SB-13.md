@@ -4,9 +4,9 @@ title: '[SB-13] OTP·세션 연동'
 status: In progress
 assignee: []
 created_date: '2026-09-29T10:14:45Z'
-updated_date: '2026-12-19T14:25:12Z'
+updated_date: '2026-12-21T15:11:49Z'
 field_updated_at:
-  content: '2026-12-19T14:25:12.399Z'
+  content: '2026-12-21T15:11:49.048Z'
 labels:
   - SB
 dependencies: []
@@ -23,7 +23,7 @@ ordinal: 44000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 배포 환경에서 [요구사항](../../docs/features/02-student.md#기능) FR-01의 정상·만료·재발송·오입력·세션 폐기와 실제 학교 수신을 검증한다.
+- [ ] #1 배포 환경에서 [요구사항](../../docs/features/student.md#기능) FR-01의 정상·만료·재발송·오입력·세션 폐기와 실제 학교 수신을 검증한다.
 <!-- AC:END -->
 
 ## Implementation Notes

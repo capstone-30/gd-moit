@@ -4,9 +4,9 @@ title: '[SB-01] MVP 범위 확정'
 status: Done
 assignee: []
 created_date: '2026-09-29T10:14:25Z'
-updated_date: '2026-12-19T14:25:12Z'
+updated_date: '2026-12-21T15:11:48Z'
 field_updated_at:
-  content: '2026-12-19T14:25:12.044Z'
+  content: '2026-12-21T15:11:48.543Z'
 labels:
   - SB
 dependencies: []
@@ -23,7 +23,7 @@ ordinal: 37000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 [요구사항](../../docs/features/01-common.md#범위)의 필수·추가·여유시·제외 범위를 기록한다.
+- [x] #1 [요구사항](../../docs/features/common.md#범위)의 필수·추가·여유시·제외 범위를 기록한다.
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -33,5 +33,5 @@ ordinal: 37000
 
 범위 반영 완료.
 
-근거: [요구사항](../../docs/features/01-common.md#범위)
+근거: [요구사항](../../docs/features/common.md#범위)
 <!-- SECTION:NOTES:END -->

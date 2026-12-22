@@ -4,9 +4,9 @@ title: '[PB-20] 집계형 시연 기관 대시보드로 서비스 활용 현황 
 status: In review
 assignee: []
 created_date: '2026-09-29T10:14:23Z'
-updated_date: '2026-12-19T14:25:11Z'
+updated_date: '2026-12-21T15:11:48Z'
 field_updated_at:
-  content: '2026-12-19T14:25:11.995Z'
+  content: '2026-12-21T15:11:48.459Z'
 labels:
   - PB
 dependencies: []
@@ -22,7 +22,7 @@ ordinal: 36000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [요구사항](../../docs/features/03-institution.md#기관-시연)
+- [ ] #1 [요구사항](../../docs/features/institution.md#기관-시연)
 <!-- AC:END -->
 
 ## Implementation Notes

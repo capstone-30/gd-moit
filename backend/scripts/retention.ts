@@ -1,5 +1,5 @@
-import { cleanup } from "../application/retention";
 import { deliverDeletions, transaction } from "../composition";
+import { cleanup } from "../modules/operations/api";
 import { run } from "./run";
 
 await run("RETENTION_FAILED", async () => {

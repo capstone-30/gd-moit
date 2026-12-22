@@ -4,9 +4,9 @@ title: '[SB-15] 빈 앱 배포'
 status: Backlog
 assignee: []
 created_date: '2026-09-29T10:14:51Z'
-updated_date: '2026-12-19T14:25:12Z'
+updated_date: '2026-12-21T15:11:49Z'
 field_updated_at:
-  content: '2026-12-19T14:25:12.501Z'
+  content: '2026-12-21T15:11:49.218Z'
 labels:
   - SB
 dependencies: []
@@ -33,5 +33,5 @@ ordinal: 46000
 
 차단: AWS 대상 서버·접속/도메인 정보 미확정. Caddy·systemd 템플릿은 준비됨. 실제 정보 확보 후 설치·검증.
 
-근거: [구현 계획](../../docs/architecture/01-architecture.md) · [배포 템플릿](../../deploy)
+근거: [기술 구조](../../docs/architecture/overview.md) · [배포 템플릿](../../deploy)
 <!-- SECTION:NOTES:END -->

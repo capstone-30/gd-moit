@@ -9,7 +9,7 @@ import {
   PageButtons,
   ProfileText,
 } from "../components/client";
-import { useAvailabilityContext, usePaginatedData } from "../components/data";
+import { useAvailabilityContext, useBlocks } from "../components/data";
 import { Form } from "../components/form";
 import ProfileCards from "../components/profile-cards";
 import ProfileInterests from "../components/profile-interests";
@@ -219,10 +219,8 @@ function ProfileForm({
     </Form>
   );
 }
-const loadBlocks = (cursor: string | undefined, signal: AbortSignal) =>
-  rpc.safety.blocks.query({ cursor }, { signal });
 function Blocks() {
-  const state = usePaginatedData(loadBlocks);
+  const state = useBlocks();
   return (
     <section className="detail-section">
       <h2>차단 관리</h2>

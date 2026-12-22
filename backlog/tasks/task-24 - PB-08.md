@@ -4,9 +4,9 @@ title: '[PB-08] 참여자로서 함께하는 사람과 모두 가능한 시간�
 status: In review
 assignee: []
 created_date: '2026-09-29T10:13:48Z'
-updated_date: '2026-12-19T14:25:11Z'
+updated_date: '2026-12-21T15:11:47Z'
 field_updated_at:
-  content: '2026-12-19T14:25:11.394Z'
+  content: '2026-12-21T15:11:47.447Z'
 labels:
   - PB
 dependencies: []
@@ -22,7 +22,7 @@ ordinal: 24000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [요구사항](../../docs/features/02-student.md#기능)
+- [ ] #1 [요구사항](../../docs/features/student.md#기능)
 <!-- AC:END -->
 
 ## Implementation Notes

@@ -4,9 +4,9 @@ title: '[PB-02] 운영자가 확정된 캠퍼스·개인정보 정책으로 서�
 status: In progress
 assignee: []
 created_date: '2026-09-29T10:13:30Z'
-updated_date: '2026-12-19T14:25:11Z'
+updated_date: '2026-12-21T15:11:46Z'
 field_updated_at:
-  content: '2026-12-19T14:25:11.092Z'
+  content: '2026-12-21T15:11:46.935Z'
 labels:
   - PB
 dependencies: []
@@ -22,7 +22,7 @@ ordinal: 18000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [요구사항](../../docs/features/01-common.md#출시-조건)
+- [ ] #1 [요구사항](../../docs/features/common.md#출시-조건)
 <!-- AC:END -->
 
 ## Implementation Notes

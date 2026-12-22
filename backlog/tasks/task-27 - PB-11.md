@@ -4,9 +4,9 @@ title: '[PB-11] 참여자로서 모임 안에서 자기소개와 장소 변경·
 status: In review
 assignee: []
 created_date: '2026-09-29T10:13:57Z'
-updated_date: '2026-12-19T14:25:11Z'
+updated_date: '2026-12-21T15:11:47Z'
 field_updated_at:
-  content: '2026-12-19T14:25:11.543Z'
+  content: '2026-12-21T15:11:47.700Z'
 labels:
   - PB
 dependencies: []
@@ -22,7 +22,7 @@ ordinal: 27000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [요구사항](../../docs/features/02-student.md#기능)
+- [ ] #1 [요구사항](../../docs/features/student.md#기능)
 <!-- AC:END -->
 
 ## Implementation Notes

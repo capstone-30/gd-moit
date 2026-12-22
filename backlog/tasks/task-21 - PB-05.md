@@ -4,9 +4,9 @@ title: '[PB-05] 참여자로서 모임 제안을 받을 시간을 학기별로 �
 status: In review
 assignee: []
 created_date: '2026-09-29T10:13:39Z'
-updated_date: '2026-12-19T14:25:11Z'
+updated_date: '2026-12-21T15:11:47Z'
 field_updated_at:
-  content: '2026-12-19T14:25:11.243Z'
+  content: '2026-12-21T15:11:47.196Z'
 labels:
   - PB
 dependencies: []
@@ -22,7 +22,7 @@ ordinal: 21000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [요구사항](../../docs/features/02-student.md#기능)
+- [ ] #1 [요구사항](../../docs/features/student.md#기능)
 <!-- AC:END -->
 
 ## Implementation Notes

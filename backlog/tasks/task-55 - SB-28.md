@@ -4,9 +4,9 @@ title: '[SB-28] 상태별 UI 마감'
 status: In progress
 assignee: []
 created_date: '2026-09-29T10:15:17Z'
-updated_date: '2026-12-19T14:25:12Z'
+updated_date: '2026-12-21T15:11:49Z'
 field_updated_at:
-  content: '2026-12-19T14:25:12.964Z'
+  content: '2026-12-21T15:11:49.983Z'
 labels:
   - SB
 dependencies: []
@@ -23,7 +23,7 @@ ordinal: 55000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [디자인 기준](../../docs/features/04-design.md)의 320/375/414/768px·상태·키보드·대비·충돌 입력 보존·재시도를 대상 기기에서 검증한다.
+- [ ] #1 [디자인 기준](../../docs/features/design.md)의 320/375/414/768px·상태·키보드·대비·충돌 입력 보존·재시도를 대상 기기에서 검증한다.
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -33,5 +33,5 @@ ordinal: 55000
 
 화면·복구 동작 구현 및 main UI 자동 검증. 최신 디자인/로그인/관리 화면 변경 중. 대상 기기 확보 후 수동 검증.
 
-근거: [디자인 기준](../../docs/features/04-design.md) · [구현 계획](../../docs/architecture/01-architecture.md)
+근거: [디자인 기준](../../docs/features/design.md) · [기술 구조](../../docs/architecture/overview.md)
 <!-- SECTION:NOTES:END -->

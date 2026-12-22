@@ -7,13 +7,10 @@ import { sendOtp as sendMail } from "./adapters/mail";
 import { repositories } from "./adapters/repositories";
 import { createRunyourWriter } from "./adapters/runyour";
 import * as security from "./adapters/security";
-import { session } from "./application/auth";
-import {
-  sendOtp as deliverOtp,
-  deliverDeletions as drainDeletions,
-} from "./application/delivery";
-import type { DB } from "./application/ports";
-import { demoEnabled, demoMode } from "./domain/demo";
+import { demoEnabled, demoMode } from "./modules/campus/api";
+import { sendOtp as deliverOtp, session } from "./modules/identity/api";
+import { deliverDeletions as drainDeletions } from "./modules/operations/api";
+import type { DB } from "./transaction";
 
 export const runtime = {
   get demoEnabled() {

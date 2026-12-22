@@ -4,17 +4,17 @@ title: 시간표 이미지 분석을 브라우저 Rust/Wasm으로 이전
 status: Done
 assignee: []
 created_date: '2026-12-19T15:25:39Z'
-updated_date: '2026-12-19T15:32:46Z'
+updated_date: '2026-12-21T15:11:51Z'
 field_updated_at:
   status: '2026-12-19T15:32:46.081Z'
-  content: '2026-12-19T15:32:46.081Z'
+  content: '2026-12-21T15:11:51.179Z'
 labels:
   - SB
 dependencies: []
 documentation:
-  - docs/features/02-student.md
-  - docs/architecture/01-architecture.md
-  - docs/development/01-verification.md
+  - docs/features/student.md
+  - docs/architecture/overview.md
+  - docs/development/verification.md
 modified_files:
   - frontend/wasm/timetable/src/lib.rs
   - frontend/app/components/timetable-image.ts

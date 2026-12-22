@@ -4,9 +4,9 @@ title: '[SB-22] 모임 개설·탐색·참여 연동'
 status: In progress
 assignee: []
 created_date: '2026-09-29T10:15:00Z'
-updated_date: '2026-12-19T14:25:12Z'
+updated_date: '2026-12-21T15:11:49Z'
 field_updated_at:
-  content: '2026-12-19T14:25:12.654Z'
+  content: '2026-12-21T15:11:49.474Z'
 labels:
   - SB
 dependencies: []
@@ -23,7 +23,7 @@ ordinal: 49000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [요구사항](../../docs/features/02-student.md#기능) FR-03~04의 탐색·시간 겹침·정원·중복·차단과 개설/참여 후 관리 이동을 검증한다.
+- [ ] #1 [요구사항](../../docs/features/student.md#기능) FR-03~04의 탐색·시간 겹침·정원·중복·차단과 개설/참여 후 관리 이동을 검증한다.
 <!-- AC:END -->
 
 ## Implementation Notes

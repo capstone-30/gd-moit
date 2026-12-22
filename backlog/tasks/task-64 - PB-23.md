@@ -4,9 +4,9 @@ title: '[PB-23] 팀은 실제 메일 없이 합성 학생·담당자 계정으�
 status: In review
 assignee: []
 created_date: '2026-10-15T02:50:55Z'
-updated_date: '2026-12-19T14:25:13Z'
+updated_date: '2026-12-21T15:11:50Z'
 field_updated_at:
-  content: '2026-12-19T14:25:13.426Z'
+  content: '2026-12-21T15:11:50.581Z'
 labels:
   - PB
 dependencies: []
@@ -22,7 +22,7 @@ ordinal: 64000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [요구사항](../../docs/features/01-common.md#합성-계정-로그인-데모)
+- [ ] #1 [요구사항](../../docs/features/common.md#합성-계정-로그인-데모)
 <!-- AC:END -->
 
 ## Implementation Notes

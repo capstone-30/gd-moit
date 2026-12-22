@@ -4,9 +4,9 @@ title: '[SB-03] 개인정보·운영 정책 확정'
 status: Done
 assignee: []
 created_date: '2026-09-29T10:14:31Z'
-updated_date: '2026-12-19T14:25:12Z'
+updated_date: '2026-12-21T15:11:48Z'
 field_updated_at:
-  content: '2026-12-19T14:25:12.147Z'
+  content: '2026-12-21T15:11:48.712Z'
 labels:
   - SB
 dependencies: []
@@ -23,7 +23,7 @@ ordinal: 39000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 [요구사항](../../docs/features/01-common.md#개인정보-정책)에 수집·보관·삭제·신고·담당자 자료 접근 정책을 기록한다.
+- [x] #1 [요구사항](../../docs/features/common.md#개인정보-정책)에 수집·보관·삭제·신고·담당자 자료 접근 정책을 기록한다.
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -33,5 +33,5 @@ ordinal: 39000
 
 제품 정책 반영 완료. 실명·연락처·위탁/이전 검증은 SB-16에서 진행.
 
-근거: [요구사항](../../docs/features/01-common.md#개인정보-정책)
+근거: [요구사항](../../docs/features/common.md#개인정보-정책)
 <!-- SECTION:NOTES:END -->

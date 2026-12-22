@@ -4,9 +4,9 @@ title: '[PB-21] 대학 담당자로서 프로젝트별 주관 모임을 배정�
 status: In review
 assignee: []
 created_date: '2026-10-15T02:50:52Z'
-updated_date: '2026-12-19T14:25:13Z'
+updated_date: '2026-12-21T15:11:50Z'
 field_updated_at:
-  content: '2026-12-19T14:25:13.325Z'
+  content: '2026-12-21T15:11:50.409Z'
 labels:
   - PB
 dependencies: []
@@ -22,7 +22,7 @@ ordinal: 62000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [요구사항](../../docs/features/03-institution.md#대학-주관-모임제출-서류)
+- [ ] #1 [요구사항](../../docs/features/institution.md#대학-주관-모임제출-서류)
 <!-- AC:END -->
 
 ## Implementation Notes

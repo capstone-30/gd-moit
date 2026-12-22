@@ -97,36 +97,3 @@ export type Meeting = MeetingSummary & {
   };
 };
 export type Availability = { registered: boolean; slots: number[] };
-export type MeetingRef = { meetingId: string };
-export type HostedMeetingActions = { notices: MeetingRef } & Partial<
-  Record<
-    "schedule" | "submit" | "leave" | "close" | "publishNotice",
-    MeetingRef
-  >
->;
-export type MeetingActions = Partial<
-  Record<
-    | "join"
-    | "leave"
-    | "close"
-    | "host"
-    | "confirm"
-    | "cancelConfirmation"
-    | "propose"
-    | "comments"
-    | "addComment"
-    | "writingDraft",
-    MeetingRef
-  >
-> &
-  Partial<
-    Record<
-      "accept" | "withdraw" | "reject",
-      MeetingRef & { proposalId: string }
-    >
-  > & {
-    report?: true;
-    reportMember?: true;
-    removeMembers?: Record<string, MeetingRef & { userId: string }>;
-    blockMembers?: Record<string, { userId: string }>;
-  };

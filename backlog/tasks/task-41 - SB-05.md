@@ -4,9 +4,9 @@ title: '[SB-05] 스프린트 배정'
 status: Backlog
 assignee: []
 created_date: '2026-09-29T10:14:37Z'
-updated_date: '2026-12-19T14:25:12Z'
+updated_date: '2026-12-21T15:11:48Z'
 field_updated_at:
-  content: '2026-12-19T14:25:12.248Z'
+  content: '2026-12-21T15:11:48.881Z'
 labels:
   - SB
 dependencies: []
@@ -33,5 +33,5 @@ ordinal: 41000
 
 차단: 가용 인력·담당 정보 미확정. 확인 후 남은 운영/검증 작업을 배정.
 
-근거: [구현 계획](../../docs/architecture/01-architecture.md)
+근거: [기술 구조](../../docs/architecture/overview.md)
 <!-- SECTION:NOTES:END -->

@@ -4,9 +4,9 @@ title: '[SB-21] 프로필·학기 가능 시간 연동'
 status: In progress
 assignee: []
 created_date: '2026-09-29T10:14:57Z'
-updated_date: '2026-12-19T14:25:12Z'
+updated_date: '2026-12-21T15:11:49Z'
 field_updated_at:
-  content: '2026-12-19T14:25:12.603Z'
+  content: '2026-12-21T15:11:49.389Z'
 labels:
   - SB
 dependencies: []
@@ -23,7 +23,7 @@ ordinal: 48000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [요구사항](../../docs/features/02-student.md#기능) FR-02 저장·동일 교시 불러오기·예외·원본 보존을 운영 DB에서도 검증한다.
+- [ ] #1 [요구사항](../../docs/features/student.md#기능) FR-02 저장·동일 교시 불러오기·예외·원본 보존을 운영 DB에서도 검증한다.
 <!-- AC:END -->
 
 ## Implementation Notes

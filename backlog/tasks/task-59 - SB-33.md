@@ -4,9 +4,9 @@ title: '[SB-33] 결함 수정·회귀'
 status: Backlog
 assignee: []
 created_date: '2026-09-29T10:15:28Z'
-updated_date: '2026-12-19T14:25:13Z'
+updated_date: '2026-12-21T15:11:50Z'
 field_updated_at:
-  content: '2026-12-19T14:25:13.169Z'
+  content: '2026-12-21T15:11:50.152Z'
 labels:
   - SB
 dependencies: []
@@ -23,7 +23,7 @@ ordinal: 59000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [요구사항](../../docs/features/01-common.md#완료-기준)을 막는 관찰 결함을 수정하고 영향받은 시나리오·CI를 다시 검증한다.
+- [ ] #1 [요구사항](../../docs/features/common.md#완료-기준)을 막는 관찰 결함을 수정하고 영향받은 시나리오·CI를 다시 검증한다.
 <!-- AC:END -->
 
 ## Implementation Notes

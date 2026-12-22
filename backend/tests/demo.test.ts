@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { demoEnabled, demoMode } from "../domain/demo";
+import { demoEnabled, demoMode } from "../modules/campus/domain/demo";
 
 test("인증번호 표시 데모는 명시적 개발 설정·루프백 앱·별도 로컬 데모 DB에서만 활성화", () => {
   const env = {

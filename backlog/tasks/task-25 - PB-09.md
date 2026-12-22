@@ -4,9 +4,9 @@ title: '[PB-09] 개설자와 참여자로서 합의된 날짜·교시를 확정�
 status: In review
 assignee: []
 created_date: '2026-09-29T10:13:50Z'
-updated_date: '2026-12-19T14:25:11Z'
+updated_date: '2026-12-21T15:11:47Z'
 field_updated_at:
-  content: '2026-12-19T14:25:11.443Z'
+  content: '2026-12-21T15:11:47.531Z'
 labels:
   - PB
 dependencies: []
@@ -22,7 +22,7 @@ ordinal: 25000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [요구사항](../../docs/features/02-student.md#조율-규칙)
+- [ ] #1 [요구사항](../../docs/features/student.md#조율-규칙)
 <!-- AC:END -->
 
 ## Implementation Notes

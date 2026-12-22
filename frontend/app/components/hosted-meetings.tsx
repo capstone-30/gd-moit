@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
 import {
   type DocumentRequirements,
   type DocumentsInput,
@@ -7,10 +8,8 @@ import {
 } from "../../../shared/activity-documents";
 import type {
   Config,
-  HostedMeetingActions,
   HostedMeetingSummary,
   Me,
-  MeetingRef,
 } from "../../../shared/contracts";
 import {
   type HostedActivityType,
@@ -23,9 +22,11 @@ import { Heading, LoadFeedback, PageBackLink, PageButtons } from "./client";
 import {
   loadAccountContext,
   useConfiguration,
-  useData,
   useHostedMeetings,
-  usePaginatedData,
+  useHostedNotices,
+  useProjectNotices,
+  useProjects,
+  useQueryState,
 } from "./data";
 import { DateSlotFields } from "./date-slot-fields";
 import { Form } from "./form";
@@ -36,7 +37,9 @@ import {
 } from "./hosted-activity-cards";
 import { MeetingCardFrame } from "./meeting-card";
 import Popup, { PopupDialog, useFormDialog } from "./popup";
-import { RequestError, requestError, rpc } from "./trpc";
+import { RequestError, requestError, rpc, useTRPC } from "./trpc";
+
+type MeetingRef = { meetingId: string };
 
 type Documents = DocumentsInput & {
   activitySubmitted: boolean;
@@ -75,23 +78,25 @@ const scheduleLabel = (m: HostedMeetingSummary) =>
   m.date && m.slot ? `${m.date} · ${slotLabel(m.slot)}` : "활동 일정 미정";
 
 export function HostedProjectMeetings({ projectId }: { projectId?: string }) {
-  const loadProject = useCallback(
-    async (signal: AbortSignal) => {
-      if (!projectId) return null;
-      const [project, config] = await Promise.all([
-        rpc.projects.detail.query({ projectId }, { signal }),
-        rpc.configuration.query(undefined, { signal }),
-      ]);
-      return { data: project, timezone: config.school?.timezone ?? "UTC" };
-    },
-    [projectId],
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const projectState = useQueryState(
+    useQuery({
+      queryKey: ["hostedProject", projectId],
+      queryFn: async ({ signal }) => {
+        if (!projectId) return null;
+        const [project, config] = await Promise.all([
+          rpc.projects.detail.query({ projectId }, { signal }),
+          rpc.configuration.query(undefined, { signal }),
+        ]);
+        return { data: project, timezone: config.school?.timezone ?? "UTC" };
+      },
+    }),
   );
-  const projectState = useData(loadProject);
   const project = projectState.data?.data,
     timezone = projectState.data?.timezone ?? "UTC";
   const state = useHostedMeetings({ projectId });
   const { pages, setPages, reset: resetPages, data: current } = state;
-  const [noticeRevision, setNoticeRevision] = useState(0);
   const [editor, setEditor] = useState<"meetings" | "notice" | null>(null);
   const adding = editor === "meetings",
     composing = editor === "notice";
@@ -134,7 +139,6 @@ export function HostedProjectMeetings({ projectId }: { projectId?: string }) {
             <ProjectNotices
               timezone={timezone}
               projectId={projectId}
-              revision={noticeRevision}
               onChanged={state.reload}
               onCreate={() => setEditor("notice")}
             />
@@ -248,7 +252,9 @@ export function HostedProjectMeetings({ projectId }: { projectId?: string }) {
                   setEditor(null);
                   setMessage("전체 모임에 공지를 게시했습니다.");
                   state.reload();
-                  setNoticeRevision((v) => v + 1);
+                  void queryClient.invalidateQueries({
+                    queryKey: trpc.projects.notices.queryKey({ projectId }),
+                  });
                 }}
               />
               {form.confirmation}
@@ -443,12 +449,7 @@ export function HostedProjectCard({ project: p }: { project: HostedProject }) {
 }
 
 export function HostedProjectManager() {
-  const state = usePaginatedData(
-    useCallback(
-      (cursor, signal) => rpc.projects.list.query({ cursor }, { signal }),
-      [],
-    ),
-  );
+  const state = useProjects();
   return (
     <div className="hosted-manager">
       <Heading
@@ -805,25 +806,16 @@ export function NoticeForm({
 
 export function ProjectNotices({
   projectId,
-  revision = 0,
   onCreate,
   onChanged,
   timezone = "UTC",
 }: {
   timezone?: string;
   projectId: string;
-  revision?: number;
   onCreate: () => void;
   onChanged?: () => void;
 }) {
-  const state = usePaginatedData(
-    useCallback(
-      (cursor, signal) =>
-        rpc.projects.notices.query({ projectId, cursor }, { signal }),
-      [projectId],
-    ),
-    revision,
-  );
+  const state = useProjectNotices(projectId);
   const [editing, setEditing] = useState<ProjectNotice | null>(null);
   const [deleting, setDeleting] = useState<ProjectNotice | null>(null);
   const currentDeletion =
@@ -1204,16 +1196,7 @@ export function Notices({
   members?: InstitutionHostedMeeting["members"];
   reload: () => void;
 }) {
-  const state = usePaginatedData(
-    useCallback(
-      (cursor, signal) =>
-        rpc.hostedMeetings.notices.query(
-          { meetingId: read.meetingId, cursor },
-          { signal },
-        ),
-      [read.meetingId],
-    ),
-  );
+  const state = useHostedNotices(read.meetingId);
   const [composing, setComposing] = useState(false);
   const form = useFormDialog(() => setComposing(false));
   return (
@@ -1303,18 +1286,21 @@ export function HostedMeetingDetail({
   id: string;
   institution?: boolean;
 }) {
-  const load = useCallback(
-    async (signal: AbortSignal) => {
-      const [m, context] = await Promise.all([
-        rpc.hostedMeetings.detail.query({ meetingId: id }, { signal }),
-        loadAccountContext(signal),
-      ]);
-      return { m: m.data, actions: m.actions, me: context?.me, c: context?.c };
-    },
-    [id],
-  );
-  const state = useData(load),
+  const state = useQueryState(
+      useQuery({
+        queryKey: ["hostedMeetingDetail", id],
+        queryFn: async ({ signal }) => {
+          const [m, context] = await Promise.all([
+            rpc.hostedMeetings.detail.query({ meetingId: id }, { signal }),
+            loadAccountContext(signal),
+          ]);
+          return { m: m.data, me: context?.me, c: context?.c };
+        },
+      }),
+    ),
     d = state.data;
+  const ref = { meetingId: id };
+  const isInstitution = d?.me?.role === "institution";
   const projectId = institution ? d?.m.projectId : undefined;
   const backHref = projectId
     ? projectPath(projectId)
@@ -1336,12 +1322,9 @@ export function HostedMeetingDetail({
             title={d.m.title}
             description={`${scheduleLabel(d.m)} · ${d.m.place ?? "장소 미정"}`}
           >
-            {d.actions?.close && (
+            {isInstitution && (
               <div className="management-actions">
-                <DeleteHostedMeeting
-                  action={d.actions.close}
-                  projectId={d.m.projectId}
-                />
+                <DeleteHostedMeeting action={ref} projectId={d.m.projectId} />
               </div>
             )}
           </Heading>
@@ -1367,20 +1350,17 @@ export function HostedMeetingDetail({
               </Popup>
             )}
           </section>
-          {d.actions && (
-            <Notices
-              timezone={d.c?.school?.timezone ?? "UTC"}
-              id={id}
-              read={d.actions.notices}
-              publish={d.actions.publishNotice}
-              institution={institution}
-              members={"members" in d.m ? d.m.members : undefined}
-              reload={state.reload}
-            />
-          )}
+          <Notices
+            timezone={d.c?.school?.timezone ?? "UTC"}
+            id={id}
+            read={ref}
+            publish={isInstitution ? ref : undefined}
+            institution={institution}
+            members={"members" in d.m ? d.m.members : undefined}
+            reload={state.reload}
+          />
           {!institution && (
             <StudentDocuments
-              actions={d.actions}
               meeting={d.m}
               c={d.c!}
               me={d.me}
@@ -1394,28 +1374,23 @@ export function HostedMeetingDetail({
 }
 
 function StudentDocuments({
-  actions,
   meeting,
   c,
   me,
   reload,
 }: {
-  actions?: HostedMeetingActions;
   meeting: HostedMeeting;
   c: Config;
   me?: Me;
   reload: () => void;
 }) {
   if (!meeting.isMember) return null;
+  const ref = { meetingId: meeting.id };
+  const isStudent = me?.role !== "institution";
   return (
     <>
-      {actions?.schedule && c.school && (
-        <ScheduleForm
-          action={actions.schedule}
-          meeting={meeting}
-          c={c}
-          reload={reload}
-        />
+      {isStudent && meeting.canSchedule && c.school && (
+        <ScheduleForm action={ref} meeting={meeting} c={c} reload={reload} />
       )}
       <section className="detail-section vertical-card">
         <h2>활동 서류 제출</h2>
@@ -1428,13 +1403,13 @@ function StudentDocuments({
           />
         )}
         <ReportForm
-          action={actions?.submit}
+          action={isStudent && meeting.canSubmit ? ref : undefined}
           timezone={c.school?.timezone ?? "UTC"}
           meeting={meeting}
           reload={reload}
         />
       </section>
-      {actions?.leave && (
+      {isStudent && (
         <section className="detail-section vertical-card">
           <h2>모임 참여 관리</h2>
           <p className="help">
@@ -1446,7 +1421,7 @@ function StudentDocuments({
               danger
               label="참여 취소·서류 삭제"
               submit={async () => {
-                await rpc.hostedMeetings.leave.mutate(actions.leave!);
+                await rpc.hostedMeetings.leave.mutate(ref);
                 return "/meetings/manage";
               }}
             >

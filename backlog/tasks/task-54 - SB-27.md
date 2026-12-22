@@ -4,9 +4,9 @@ title: '[SB-27] 탈퇴·삭제 구현'
 status: In progress
 assignee: []
 created_date: '2026-09-29T10:15:14Z'
-updated_date: '2026-12-19T14:25:12Z'
+updated_date: '2026-12-21T15:11:49Z'
 field_updated_at:
-  content: '2026-12-19T14:25:12.912Z'
+  content: '2026-12-21T15:11:49.897Z'
 labels:
   - SB
 dependencies: []
@@ -23,7 +23,7 @@ ordinal: 54000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [요구사항](../../docs/features/01-common.md#개인정보-정책)에 따른 탈퇴·만료·별도 삭제/감사 저장·백업 복구 후 삭제 재적용·정기 삭제 경보를 검증한다.
+- [ ] #1 [요구사항](../../docs/features/common.md#개인정보-정책)에 따른 탈퇴·만료·별도 삭제/감사 저장·백업 복구 후 삭제 재적용·정기 삭제 경보를 검증한다.
 <!-- AC:END -->
 
 ## Implementation Notes

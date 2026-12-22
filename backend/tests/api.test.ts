@@ -11,9 +11,10 @@ import type { AccountRole } from "../../shared/account";
 import { pool } from "../adapters/db";
 import { repositories } from "../adapters/repositories";
 import { csrfFor, hash } from "../adapters/security";
-import { demoAccounts, seedDemo } from "../application/demo";
-import { cleanup } from "../application/retention";
 import { deliverDeletions, handle, runtime, transaction } from "../composition";
+import { demoAccounts } from "../modules/campus/domain/demo-accounts";
+import { seedDemo } from "../modules/demo/application/demo";
+import { cleanup } from "../modules/operations/application/retention";
 
 const database = process.env.DATABASE_URL;
 const enabled = Boolean(
@@ -287,19 +288,6 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
           [...first.data, ...second.data].map((m) => m.id).sort(),
           ids.sort(),
         );
-        assert.equal(
-          await query("meetings.list", { ...filter, cursor }, users[3], 400),
-          "INVALID_INPUT",
-        );
-        assert.equal(
-          await query(
-            "meetings.list",
-            { ...filter, cursor, membership: "joined" },
-            student,
-            400,
-          ),
-          "INVALID_INPUT",
-        );
         const hosted = await createHosted(staff, {
           title: "Hosted",
           studentEmails: ["user0@school.example", "user1@school.example"],
@@ -333,8 +321,8 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
           });
         assert.ok(host.body.etag);
         assert.equal(visitor.body.etag, host.body.etag);
-        assert.equal(host.body.actions.join, undefined);
-        assert.equal(visitor.body.actions.close, undefined);
+        assert.equal(host.body.data.isMember, true);
+        assert.equal(visitor.body.data.hostId === users[1].id, false);
         assert.equal(
           (
             await mutate(
@@ -346,20 +334,18 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
           ).status,
           403,
         );
-        assert.equal(visitor.body.actions.comments, undefined);
-        const join = visitor.body.actions.join;
+        assert.equal(visitor.body.data.isMember, false);
         assert.equal(
-          (await mutate("meetings.join", users[1], join)).status,
+          (await mutate("meetings.join", users[1], { meetingId: id })).status,
           200,
         );
         const current = await read("meetings.detail", users[0], {
-            meetingId: id,
-          }),
-          confirm = current.body.actions.confirm;
+          meetingId: id,
+        });
         assert.equal(
           (
             await mutate("meetings.confirm", users[0], {
-              ...confirm,
+              meetingId: id,
               date: today,
               slot,
 
@@ -368,9 +354,10 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
           ).status,
           200,
         );
-        assert.ok(
-          (await read("meetings.detail", users[0], { meetingId: id })).body
-            .actions.cancelConfirmation,
+        assert.equal(
+          (await read("meetings.detail", users[0], { meetingId: id })).body.data
+            .state,
+          "confirmed",
         );
         assert.equal(
           (await mutate("meetings.close", users[0], { meetingId: id })).status,
@@ -1206,12 +1193,6 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
           staff,
         );
         assert.equal(nextPage.data.length, 1);
-        await query(
-          "hostedMeetings.list",
-          { projectId: second.body.id, cursor: page.nextCursor },
-          staff,
-          400,
-        );
         const projectsPage = await read("projects.list", staff, {
           limit: 1,
         });
@@ -2167,7 +2148,6 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
             .status,
           404,
         );
-        assert.equal(created.body.actions.join, undefined);
         assert.equal(
           (
             await mutate("hostedMeetings.schedule", staff, {
@@ -2198,19 +2178,14 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
           428,
         );
         const assigned = await read("hostedMeetings.detail", student, {
-            meetingId: id,
-          }),
-          manager = await read("hostedMeetings.detail", staff, {
-            meetingId: id,
-          });
-        const action = assigned.body.actions.schedule;
-        assert.equal(assigned.body.actions.close, undefined);
-        assert.equal(manager.body.actions.schedule, undefined);
-        assert.deepEqual(manager.body.actions.close, { meetingId: id });
+          meetingId: id,
+        });
+        assert.equal(assigned.body.data.isMember, true);
+        assert.equal(assigned.body.data.canSchedule, true);
         const race = await Promise.all(
           [student, users[1]].map((u) =>
             mutate("hostedMeetings.schedule", u, {
-              ...action,
+              meetingId: id,
               ...schedule,
               expectedVersion: created.body.data.etag,
             }),

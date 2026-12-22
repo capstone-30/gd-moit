@@ -4,9 +4,9 @@ title: '[PB-01] 팀이 동일한 MVP 범위로 개발·검증할 수 있다'
 status: Done
 assignee: []
 created_date: '2026-09-29T10:13:28Z'
-updated_date: '2026-12-19T14:25:11Z'
+updated_date: '2026-12-21T15:11:46Z'
 field_updated_at:
-  content: '2026-12-19T14:25:11.043Z'
+  content: '2026-12-21T15:11:46.845Z'
 labels:
   - PB
 dependencies: []
@@ -22,7 +22,7 @@ ordinal: 17000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 [요구사항](../../docs/features/01-common.md#범위)
+- [x] #1 [요구사항](../../docs/features/common.md#범위)
 <!-- AC:END -->
 
 ## Implementation Notes

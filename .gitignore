@@ -31,5 +31,3 @@ npm-debug.log*
 
 # Private project migration artifacts
 /.project-backup/
-/frontend/wasm/timetable/target/
-/frontend/public/timetable-image-v1.wasm

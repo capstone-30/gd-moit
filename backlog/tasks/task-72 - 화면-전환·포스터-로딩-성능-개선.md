@@ -4,17 +4,17 @@ title: 화면 전환·포스터 로딩 성능 개선
 status: Done
 assignee: []
 created_date: '2026-12-19T16:15:04Z'
-updated_date: '2026-12-20T12:27:08Z'
+updated_date: '2026-12-21T15:11:51Z'
 field_updated_at:
   status: '2026-12-20T12:24:16.971Z'
-  content: '2026-12-20T12:27:08.469Z'
+  content: '2026-12-21T15:11:51.265Z'
 labels:
   - SB
 dependencies: []
 documentation:
-  - docs/features/04-design.md
-  - docs/architecture/01-architecture.md
-  - docs/development/01-verification.md
+  - docs/features/design.md
+  - docs/architecture/overview.md
+  - docs/development/verification.md
 modified_files:
   - frontend/app/components/app-link.tsx
   - frontend/app/components/form.tsx

@@ -27,7 +27,7 @@ Next.js App Router · TypeScript · tRPC · TanStack Query · Zod · PostgreSQL 
 
 ### 아키텍처
 
-Next.js에서 화면과 API를 제공하며, 이메일 인증에는 SMTP를 사용합니다. [설계 문서](docs/architecture/01-architecture.md) · [구조도](docs/architecture/assets/architecture.svg)
+Next.js에서 화면과 API를 제공하며, 이메일 인증에는 SMTP를 사용합니다. [기술 구조](docs/architecture/overview.md) · [구조도](docs/architecture/assets/architecture.svg)
 
 ## 시작하기
 
@@ -39,7 +39,7 @@ Next.js에서 화면과 API를 제공하며, 이메일 인증에는 SMTP를 사�
 
 ### 사전 요구사항
 
-[mise.toml](mise.toml)의 Node.js와 [package.json](package.json)의 pnpm, PostgreSQL을 준비합니다. 프런트엔드 개발·빌드·테스트에는 Rust stable과 `rustup target add wasm32-unknown-unknown`으로 설치한 대상이 필요합니다. 로컬 데모에는 이름이 `_demo`로 끝나는 별도 DB를 사용합니다.
+[mise.toml](mise.toml)의 Node.js와 [package.json](package.json)의 pnpm, PostgreSQL을 준비합니다. 로컬 데모에는 이름이 `_demo`로 끝나는 별도 DB를 사용합니다.
 
 ### 환경 설정
 
@@ -61,7 +61,7 @@ pnpm run demo:setup
 WATCHPACK_POLLING=true pnpm run dev --hostname 127.0.0.1 --webpack
 ```
 
-[로그인 화면](http://127.0.0.1:3000)에서 데모 계정을 선택합니다. 실제 가입은 [출시 조건](docs/features/01-common.md#출시-조건)을 충족한 뒤에 열립니다.
+[로그인 화면](http://127.0.0.1:3000)에서 데모 계정을 선택합니다. 실제 가입은 [출시 조건](docs/features/common.md#출시-조건)을 충족한 뒤에 열립니다.
 
 ## 사용 방법
 
@@ -77,7 +77,7 @@ pnpm run lint && pnpm run format:check && pnpm run typecheck
 pnpm test && pnpm run build
 ```
 
-[검증 결과](docs/development/01-verification.md) · [CI](.github/workflows/ci.yml)
+[검증 결과](docs/development/verification.md) · [CI](.github/workflows/ci.yml) · [보안 검사](.github/workflows/security.yml)
 
 ## 관련 문서
 
@@ -85,4 +85,4 @@ pnpm test && pnpm run build
 [프로젝트 문서 목차](docs/README.md)에서 설계, 개발과 검증, 기능, API, 설계 결정, 운영 자료를 찾을 수 있다.
 <!-- doc-standard:end -->
 
-[작업 지침](AGENTS.md) · [일반 개발 환경](docs/development/setup.md) · [API 호출](docs/api/README.md#trpc-절차) · [운영](docs/operations/README.md) · [출시 전 점검](docs/architecture/01-architecture.md#남은-작업과-리스크)
+[작업 지침](AGENTS.md) · [일반 개발 환경](docs/development/setup.md) · [API 호출](docs/api/README.md#trpc-절차) · [운영](docs/operations/README.md) · [출시 전 점검](docs/architecture/overview.md#남은-작업과-리스크)
