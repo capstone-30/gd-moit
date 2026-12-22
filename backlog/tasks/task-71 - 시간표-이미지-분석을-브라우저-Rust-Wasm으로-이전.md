@@ -4,17 +4,17 @@ title: 시간표 이미지 분석을 브라우저 Rust/Wasm으로 이전
 status: Done
 assignee: []
 created_date: '2026-12-19T15:25:39Z'
-updated_date: '2026-12-19T15:32:46Z'
+updated_date: '2026-12-27T05:37:24Z'
 field_updated_at:
   status: '2026-12-19T15:32:46.081Z'
-  content: '2026-12-19T15:32:46.081Z'
+  content: '2026-12-27T05:37:24.963Z'
 labels:
   - SB
 dependencies: []
 documentation:
-  - docs/features/02-student.md
-  - docs/architecture/01-architecture.md
-  - docs/development/01-verification.md
+  - docs/features/student.md
+  - docs/architecture/overview.md
+  - docs/development/verification.md
 modified_files:
   - frontend/wasm/timetable/src/lib.rs
   - frontend/app/components/timetable-image.ts
@@ -63,6 +63,10 @@ workflow_history:
 
 <!-- SECTION:NOTES:BEGIN -->
 Chrome 158 ARM64 macOS 로컬 HTTP, 크기별 21회, 중앙값(ms, TypeScript→Wasm) 첫 분석 395×620 11.8→3.4, 790×1240 27.5→8.3, 1529×2400 72.1→26.7. 반복 분석 7.2→0.7, 12.2→2.8, 54.6→12.1. 모듈 43,450바이트.
+
+**2026-12-27 점검**
+
+[검증 기록](../../docs/development/verification.md#최신-판정)에 따라 2026-12-25에 Rust/Wasm을 제거하고 [TypeScript 분석기](../../frontend/app/components/timetable-image.ts)로 복귀했다. 앞서 기록한 성능 수치는 이전 구현의 측정값이다.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

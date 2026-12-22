@@ -2,18 +2,16 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { z } from "zod";
-import * as auth from "../../application/auth";
-import { configuration } from "../../application/configuration";
-import * as lists from "../../application/lists";
-import * as profile from "../../application/profile";
-import * as safety from "../../application/safety";
-import { requireThat } from "../../domain/errors";
+import { requireThat } from "../../kernel/errors";
+import { cursorPage } from "../../kernel/pagination";
+import { configuration } from "../../modules/campus/api";
+import * as auth from "../../modules/identity/api";
+import * as safety from "../../modules/meetings/api";
+import * as profile from "../../modules/profile/api";
 import { logError } from "../log";
 import { cookie, cookieHeader, csrfFor, preauth } from "../security";
 import { hostedMeetings, projects } from "./hosted";
-import * as check from "./input";
 import { meetings } from "./meetings";
-import { cursorPage } from "./pagination";
 import {
   authenticated,
   base,
@@ -23,6 +21,7 @@ import {
   student,
   t,
 } from "./procedure";
+import { profileUpdateSchema, slotsSchema, textSchema } from "./schemas";
 
 const clearSession = () => cookieHeader("moit_session", "", 0);
 const userRef = z.strictObject({ userId: z.guid() });
@@ -44,12 +43,12 @@ export const appRouter = t.router({
       return { csrfToken: csrfFor(binding) };
     }),
     issueOtp: base
-      .input(z.strictObject({ email: z.string() }))
+      .input(z.strictObject({ email: textSchema(254) }))
       .mutation(async ({ ctx, input }) => {
         const { otp, demo } = await ctx.run(async (db) => ({
           otp: await auth.issueOtp(
             db,
-            check.text(input.email, 254),
+            input.email,
             ctx.req.headers.get("x-real-ip") ?? "unavailable",
           ),
           demo: db.runtime.demoEnabled,
@@ -70,7 +69,7 @@ export const appRouter = t.router({
             .string()
             .trim()
             .regex(/^\d{6}$/),
-          privacyVersion: z.string(),
+          privacyVersion: textSchema(100),
           privacyAcknowledged: z.boolean().refine((value) => value),
         }),
       )
@@ -79,7 +78,7 @@ export const appRouter = t.router({
           const login = await auth.login(db, {
             challengeId: input.challengeId,
             code: input.code,
-            privacyVersion: check.text(input.privacyVersion, 100),
+            privacyVersion: input.privacyVersion,
           });
           if (login.error) return { error: login.error };
           return { user: await profile.me(db, login.user), token: login.token };
@@ -103,19 +102,9 @@ export const appRouter = t.router({
   },
   account: {
     update: student
-      .input(
-        z
-          .strictObject({
-            displayName: z.string().nullable(),
-            department: z.string().nullable(),
-            entryYear: z.number().nullable(),
-            interests: z.array(z.string()).nullable(),
-            optionalProfileConsent: z.boolean(),
-          })
-          .partial(),
-      )
+      .input(profileUpdateSchema)
       .mutation(({ ctx, input }) =>
-        profile.updateProfile(ctx.db, ctx.actor, check.profileUpdate(input)),
+        profile.updateProfile(ctx.db, ctx.actor, input),
       ),
     delete: base.input(z.void()).mutation(async ({ ctx }) => {
       await ctx.run(async (db, actor) => {
@@ -140,25 +129,16 @@ export const appRouter = t.router({
         profile.availability(ctx.db, ctx.actor, input.termId),
       ),
     save: student
-      .input(z.strictObject({ termId: z.guid(), slots: z.array(z.number()) }))
+      .input(z.strictObject({ termId: z.guid(), slots: slotsSchema }))
       .mutation(({ ctx, input }) =>
-        profile.saveAvailability(
-          ctx.db,
-          ctx.actor,
-          input.termId,
-          check.slots(input.slots),
-        ),
+        profile.saveAvailability(ctx.db, ctx.actor, input.termId, input.slots),
       ),
   },
   safety: {
     blocks: student
       .input(paging)
       .query(({ ctx, input }) =>
-        lists.blocks(
-          ctx.db,
-          ctx.actor,
-          cursorPage(input, `blocks:${ctx.actor.id}`),
-        ),
+        safety.blocks(ctx.db, ctx.actor, cursorPage(input)),
       ),
     block: student
       .input(userRef)
@@ -175,15 +155,10 @@ export const appRouter = t.router({
         z.strictObject({
           targetType: z.enum(["user", "meeting"]),
           targetId: z.guid(),
-          reason: z.string(),
+          reason: textSchema(1000),
         }),
       )
-      .mutation(({ ctx, input }) =>
-        safety.report(ctx.db, ctx.actor, {
-          ...input,
-          reason: check.text(input.reason, 1000),
-        }),
-      ),
+      .mutation(({ ctx, input }) => safety.report(ctx.db, ctx.actor, input)),
     receipt: student
       .input(z.strictObject({ reportId: z.guid() }))
       .query(({ ctx, input }) =>

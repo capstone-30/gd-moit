@@ -4,9 +4,9 @@ title: '[SB-37] 합성 기관 대시보드 구현·검증'
 status: Done
 assignee: []
 created_date: '2026-10-15T02:50:57Z'
-updated_date: '2026-12-19T14:25:13Z'
+updated_date: '2026-12-21T15:11:50Z'
 field_updated_at:
-  content: '2026-12-19T14:25:13.534Z'
+  content: '2026-12-21T15:11:50.752Z'
 labels:
   - SB
 dependencies: []
@@ -23,7 +23,7 @@ ordinal: 66000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 [요구사항](../../docs/features/03-institution.md#기관-시연)의 합성 지표·필터·빈 상태·상시 고지를 검증하고 운영 학생 데이터와 연결하지 않는다.
+- [x] #1 [요구사항](../../docs/features/institution.md#기관-시연)의 합성 지표·필터·빈 상태·상시 고지를 검증하고 운영 학생 데이터와 연결하지 않는다.
 <!-- AC:END -->
 
 ## Implementation Notes

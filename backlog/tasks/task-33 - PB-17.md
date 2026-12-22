@@ -4,12 +4,13 @@ title: '[PB-17] 개설자 참석 체크로 실제 만남 확인 지원'
 status: Backlog
 assignee: []
 created_date: '2026-09-29T10:14:14Z'
-updated_date: '2026-12-19T14:25:11Z'
+updated_date: '2026-12-27T05:47:03Z'
 field_updated_at:
-  content: '2026-12-19T14:25:11.844Z'
+  content: '2026-12-27T05:47:03.040Z'
 labels:
   - PB
-dependencies: []
+dependencies:
+  - TASK-61
 priority: low
 ordinal: 33000
 ---
@@ -22,7 +23,7 @@ ordinal: 33000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [요구사항](../../docs/features/01-common.md#범위)
+- [ ] #1 [여유 시 후보](../../docs/features/common.md#우선순위)로 선정되면 개설자가 참여자의 참석 여부를 기록할 수 있다.
 <!-- AC:END -->
 
 ## Implementation Notes

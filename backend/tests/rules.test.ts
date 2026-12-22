@@ -1,18 +1,24 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import * as input from "../adapters/http/input";
-import { cursor, cursorPage, paginate } from "../adapters/http/pagination";
+import { body } from "../adapters/http/procedure";
+import {
+  meetingCreateSchema,
+  profileUpdateSchema,
+  slotsSchema,
+  textSchema,
+} from "../adapters/http/schemas";
 import { createHandler } from "../adapters/http/trpc";
+import { cursor, cursorPage, paginate } from "../kernel/pagination";
 import { csrfFor, hash, preauth, validPreauth } from "../adapters/security";
-import { normalizeEmail } from "../application/auth";
+import { handle } from "../composition";
+import { normalizeEmail } from "../modules/identity/application/auth";
 import {
   coordinate,
   intersection,
   nearIntersection,
   shouldReset,
-} from "../application/meetings";
-import type { DB } from "../application/ports";
-import { handle } from "../composition";
+} from "../modules/meetings/application/meetings";
+import type { DB } from "../transaction";
 
 process.env.AUTH_SECRET =
   "test-secret-that-is-longer-than-thirty-two-characters";
@@ -138,47 +144,38 @@ test("개설자가 대안 시간을 제안하면 제안과 동시에 개설자 �
   );
   assert.equal(result.etag, '"meeting-m1-v2"');
 });
-test("입력·이메일 별칭·CSRF·필터 결합 커서", () => {
+test("입력·이메일 별칭·CSRF·커서", () => {
   assert.equal(
     normalizeEmail("  A+tag@SCHOOL.EXAMPLE  "),
     "A+tag@school.example",
   );
   assert.throws(() => normalizeEmail("x@y.example,attacker@evil.example"));
-  assert.deepEqual(input.slots([102, 101, 101]), [101, 102]);
-  assert.throws(() => input.object({ schoolId: "fake" }, []));
-  assert.throws(() => input.text("   ", 100));
+  assert.deepEqual(slotsSchema.parse([102, 101, 101]), [101, 102]);
+  assert.throws(() => textSchema(100).parse("   "));
   const pre = preauth();
   assert.equal(validPreauth(pre), true);
   assert.equal(validPreauth(pre + "x"), false);
   assert.notEqual(csrfFor("session1"), csrfFor("session2"));
-  const p = cursorPage({}, "filter1"),
-    c = cursor(
-      p,
-      new Date().toISOString(),
-      "00000000-0000-0000-0000-000000000001",
-    );
-  assert.ok(cursorPage({ cursor: c }, "filter1").after);
-  assert.throws(() => cursorPage({ cursor: c }, "filter2"));
+  const c = cursor(
+    new Date().toISOString(),
+    "00000000-0000-0000-0000-000000000001",
+  );
+  assert.ok(cursorPage({ cursor: c }).after);
 
   const ranked = cursor(
-    p,
     new Date().toISOString(),
     "00000000-0000-0000-0000-000000000001",
     1,
   );
-  assert.equal(cursorPage({ cursor: ranked }, "filter1").after?.rank, 1);
+  assert.equal(cursorPage({ cursor: ranked }).after?.rank, 1);
   assert.throws(() =>
-    cursorPage(
-      {
-        cursor: cursor(
-          p,
-          new Date().toISOString(),
-          "00000000-0000-0000-0000-000000000001",
-          2,
-        ),
-      },
-      "filter1",
-    ),
+    cursorPage({
+      cursor: cursor(
+        new Date().toISOString(),
+        "00000000-0000-0000-0000-000000000001",
+        2,
+      ),
+    }),
   );
 });
 test("HTTP 오류·본문 크기 제한은 DB 전에 검사", async () => {
@@ -218,7 +215,7 @@ test("HTTP 오류·본문 크기 제한은 DB 전에 검사", async () => {
 });
 
 test("프로필 입력은 생략·삭제 값을 보존하고 문자열·관심 주제를 정규화한다", () => {
-  assert.deepEqual(input.profileUpdate({}), {});
+  assert.deepEqual(profileUpdateSchema.parse({}), {});
   const cleared = {
     displayName: null,
     department: null,
@@ -226,9 +223,9 @@ test("프로필 입력은 생략·삭제 값을 보존하고 문자열·관심 �
     interests: null,
     optionalProfileConsent: false,
   };
-  assert.deepEqual(input.profileUpdate(cleared), cleared);
+  assert.deepEqual(profileUpdateSchema.parse(cleared), cleared);
   assert.deepEqual(
-    input.profileUpdate({
+    profileUpdateSchema.parse({
       displayName: "  이름  ",
       department: "  ",
       entryYear: 2026,
@@ -252,10 +249,7 @@ test("프로필 입력은 생략·삭제 값을 보존하고 문자열·관심 �
     { interests: Array(11).fill("SQL") },
     { optionalProfileConsent: null },
   ]) {
-    assert.throws(() => input.profileUpdate(value), {
-      status: 400,
-      code: "INVALID_INPUT",
-    });
+    assert.throws(() => profileUpdateSchema.parse(value));
   }
 });
 
@@ -266,21 +260,27 @@ test("모임 개설 입력은 기본 정원과 명시적 2인 동의를 유지�
     topic: " SQL ",
     type: "study",
   };
-  assert.deepEqual(input.meetingCreate(value), {
+  assert.deepEqual(meetingCreateSchema.parse(value), {
     ...value,
     topic: "SQL",
     capacity: 3,
     twoPersonAcknowledged: undefined,
   });
   assert.equal(
-    input.meetingCreate({ ...value, capacity: 2, twoPersonAcknowledged: true })
-      .twoPersonAcknowledged,
+    meetingCreateSchema.parse({
+      ...value,
+      capacity: 2,
+      twoPersonAcknowledged: true,
+    }).twoPersonAcknowledged,
     true,
   );
   // Consent is enforced by the model; the input parser only validates its type.
   assert.equal(
-    input.meetingCreate({ ...value, capacity: 2, twoPersonAcknowledged: false })
-      .twoPersonAcknowledged,
+    meetingCreateSchema.parse({
+      ...value,
+      capacity: 2,
+      twoPersonAcknowledged: false,
+    }).twoPersonAcknowledged,
     false,
   );
   for (const change of [
@@ -294,10 +294,7 @@ test("모임 개설 입력은 기본 정원과 명시적 2인 동의를 유지�
     { twoPersonAcknowledged: "true" },
     { hostId: "fake" },
   ]) {
-    assert.throws(() => input.meetingCreate({ ...value, ...change }), {
-      status: 400,
-      code: "INVALID_INPUT",
-    });
+    assert.throws(() => meetingCreateSchema.parse({ ...value, ...change }));
   }
 });
 
@@ -316,41 +313,39 @@ test("본문 파서는 빈 입력·JSON·16KiB 경계와 스트림 초과를 구
       headers: { "content-type": contentType },
       ...(body === undefined ? {} : { body }),
     });
-  assert.deepEqual(await input.body(request()), undefined);
-  assert.deepEqual(await input.body(request("")), undefined);
+  assert.deepEqual(await body(request()), undefined);
+  assert.deepEqual(await body(request("")), undefined);
   assert.deepEqual(
-    await input.body(
-      request('{"slots":[101]}', "application/json; charset=utf-8"),
-    ),
+    await body(request('{"slots":[101]}', "application/json; charset=utf-8")),
     { slots: [101] },
   );
   const maxBody = JSON.stringify({ body: "x".repeat(16373) });
   assert.equal(Buffer.byteLength(maxBody), 16384);
-  assert.equal((await input.body(request(maxBody))).body.length, 16373);
-  await assert.rejects(input.body(request(maxBody + " ")), {
+  assert.equal((await body(request(maxBody))).body.length, 16373);
+  await assert.rejects(body(request(maxBody + " ")), {
     status: 413,
     code: "PAYLOAD_TOO_LARGE",
   });
-  await assert.rejects(input.body(request("{")), {
+  await assert.rejects(body(request("{")), {
     status: 400,
     code: "INVALID_INPUT",
   });
-  await assert.rejects(input.body(request("{}", "text/plain")), {
+  await assert.rejects(body(request("{}", "text/plain")), {
     status: 415,
     code: "UNSUPPORTED_MEDIA_TYPE",
   });
   assert.deepEqual(
-    await input.body(request("{}", "Application/JSON; charset=utf-8")),
+    await body(request("{}", "Application/JSON; charset=utf-8")),
     {},
   );
   await assert.rejects(
-    input.body(request(JSON.stringify({ body: "가".repeat(6000) }))),
+    body(request(JSON.stringify({ body: "가".repeat(6000) }))),
     { status: 413, code: "PAYLOAD_TOO_LARGE" },
   );
 });
 
 test("페이지 변환 후에도 원본 행의 커서 정밀도를 유지하고 초과 행은 변환하지 않는다", () => {
-  const p = cursorPage({ limit: 1 }, "mapped");
+  const p = cursorPage({ limit: 1 });
   const rows = [1, 2].map((n) => ({
     id: `00000000-0000-0000-0000-00000000000${n}`,
     cursor_at: `2026-10-03T00:00:00.00000${n}Z`,
@@ -363,10 +358,10 @@ test("페이지 변환 후에도 원본 행의 커서 정밀도를 유지하고 
   });
   assert.deepEqual(result.data, [{ title: "모임 1" }]);
   assert.deepEqual(mapped, [rows[0].id]);
-  assert.deepEqual(
-    cursorPage({ cursor: result.nextCursor! }, p.binding).after,
-    { at: rows[0].cursor_at, id: rows[0].id },
-  );
+  assert.deepEqual(cursorPage({ cursor: result.nextCursor! }).after, {
+    at: rows[0].cursor_at,
+    id: rows[0].id,
+  });
   assert.deepEqual(
     paginate(rows.slice(0, 0), p, (row) => row.id),
     { data: [], nextCursor: null },

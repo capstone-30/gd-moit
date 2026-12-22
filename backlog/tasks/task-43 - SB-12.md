@@ -1,24 +1,31 @@
 ---
 id: TASK-43
 title: '[SB-12] DB 스키마·마이그레이션'
-status: In progress
+status: Backlog
 assignee: []
 created_date: '2026-09-29T10:14:42Z'
-updated_date: '2026-12-19T14:25:12Z'
+updated_date: '2026-12-27T05:38:01Z'
 field_updated_at:
-  content: '2026-12-19T14:25:12.348Z'
+  content: '2026-12-27T05:37:11.163Z'
+  status: '2026-12-27T05:38:01.797Z'
 labels:
   - SB
-dependencies: []
+dependencies:
+  - TASK-39
+  - TASK-40
 priority: high
 ordinal: 43000
+workflow_history:
+  - at: '2026-12-27T05:38:01Z'
+    from: In progress
+    status: Backlog
 ---
 
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
 - 제품 PB: 03, 21~22
-- 선행: SB-03~04, AWS DB 확보
+- 외부 조건: AWS DB 확보
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

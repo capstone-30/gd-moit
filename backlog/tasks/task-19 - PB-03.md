@@ -4,9 +4,9 @@ title: '[PB-03] 사용자가 배포된 서비스에 안정적으로 접속하고
 status: In progress
 assignee: []
 created_date: '2026-09-29T10:13:34Z'
-updated_date: '2026-12-19T14:25:11Z'
+updated_date: '2026-12-27T05:36:35Z'
 field_updated_at:
-  content: '2026-12-19T14:25:11.141Z'
+  content: '2026-12-27T05:36:35.147Z'
 labels:
   - PB
 dependencies: []
@@ -22,7 +22,7 @@ ordinal: 19000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [요구사항](../../docs/features/01-common.md#완료-기준)
+- [ ] #1 [요구사항](../../docs/features/common.md#완료-기준) 배포 URL에서 재배포 후 저장한 데이터를 다시 조회하고 복구 후 삭제된 정보가 남지 않는지 확인한다.
 <!-- AC:END -->
 
 ## Implementation Notes

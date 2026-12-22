@@ -1,29 +1,36 @@
 ---
 id: TASK-54
 title: '[SB-27] 탈퇴·삭제 구현'
-status: In progress
+status: Backlog
 assignee: []
 created_date: '2026-09-29T10:15:14Z'
-updated_date: '2026-12-19T14:25:12Z'
+updated_date: '2026-12-27T05:46:52Z'
 field_updated_at:
-  content: '2026-12-19T14:25:12.912Z'
+  status: '2026-12-27T05:38:02.827Z'
+  content: '2026-12-27T05:46:52.057Z'
 labels:
   - SB
-dependencies: []
+dependencies:
+  - TASK-43
 priority: high
 ordinal: 54000
+workflow_history:
+  - at: '2026-12-27T05:38:02Z'
+    from: In progress
+    status: Backlog
 ---
 
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
 - 제품 PB: 10, 13, 21~22
-- 선행: SB-03, SB-21~26, 별도 저장소·경보 수신부 확보
+- 외부 조건: 별도 저장소·경보 수신부 확보
+- SB-21~26의 기존 구현으로 삭제·복구를 먼저 검증한다. 실제 이메일 인증을 열기 전에 완료한다.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 [요구사항](../../docs/features/01-common.md#개인정보-정책)에 따른 탈퇴·만료·별도 삭제/감사 저장·백업 복구 후 삭제 재적용·정기 삭제 경보를 검증한다.
+- [ ] #1 [요구사항](../../docs/features/common.md#개인정보-정책)에 따른 탈퇴·만료·별도 삭제/감사 저장·백업 복구 후 삭제 재적용·정기 삭제 경보를 검증한다.
 <!-- AC:END -->
 
 ## Implementation Notes

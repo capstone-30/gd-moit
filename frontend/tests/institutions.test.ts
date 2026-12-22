@@ -92,6 +92,7 @@ test("기관 지표는 합성 데이터이며 평가 점수·고유 인원으로
 import { documentsComplete } from "../../shared/activity-documents";
 import { hostedActivities } from "../../shared/hosted-activities";
 import { schoolDate } from "../app/components/calendar";
+import { QueryProvider } from "../app/components/trpc";
 import {
   DocumentRequirementsSummary,
   Notices,
@@ -141,20 +142,32 @@ test("템플릿 기본 서류와 현재 요구에 따른 완료 상태를 구분
     reload: () => {},
   };
   const staff = renderToStaticMarkup(
-    createElement(Notices, {
-      ...props,
-      institution: true,
-      publish: props.read,
-    }),
+    createElement(
+      QueryProvider,
+      null,
+      createElement(Notices, {
+        ...props,
+        institution: true,
+        publish: props.read,
+      }),
+    ),
   );
   const student = renderToStaticMarkup(
-    createElement(Notices, { ...props, institution: false }),
+    createElement(
+      QueryProvider,
+      null,
+      createElement(Notices, { ...props, institution: false }),
+    ),
   );
   assert.match(staff, /aria-label="공지사항 작성"/);
   assert.doesNotMatch(staff, /공지사항 수정|공지 새로고침/);
   assert.doesNotMatch(student, /aria-label="공지사항 작성"/);
   const project = renderToStaticMarkup(
-    createElement(ProjectNotices, { projectId: "p", onCreate: () => {} }),
+    createElement(
+      QueryProvider,
+      null,
+      createElement(ProjectNotices, { projectId: "p", onCreate: () => {} }),
+    ),
   );
   assert.match(project, /aria-label="공지사항 작성"/);
   assert.doesNotMatch(project, /공지 새로고침/);

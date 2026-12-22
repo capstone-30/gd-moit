@@ -1,5 +1,6 @@
 allowBuilds:
   esbuild: true
+  protobufjs: false
 minimumReleaseAgeExclude:
   - backlog.md-darwin-arm64@2.0.0
   - backlog.md-darwin-x64@2.0.0

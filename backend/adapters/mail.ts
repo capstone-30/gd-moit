@@ -1,8 +1,8 @@
 import "server-only";
 import { mkdir, writeFile } from "node:fs/promises";
 import nodemailer from "nodemailer";
-import { demoEnabled } from "../application/demo";
-import { ApiError } from "../domain/errors";
+import { ApiError } from "../kernel/errors";
+import { demoEnabled } from "../modules/campus/api";
 export async function sendOtp(challenge: {
   id: string;
   code: string;

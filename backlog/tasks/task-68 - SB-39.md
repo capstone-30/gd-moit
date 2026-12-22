@@ -4,9 +4,9 @@ title: '[SB-39] 활동 보고서·활동비 내역 제출·담당자 수신 구�
 status: Done
 assignee: []
 created_date: '2026-10-15T02:50:59Z'
-updated_date: '2026-12-19T14:25:13Z'
+updated_date: '2026-12-21T15:11:50Z'
 field_updated_at:
-  content: '2026-12-19T14:25:13.641Z'
+  content: '2026-12-21T15:11:50.924Z'
 labels:
   - SB
 dependencies: []
@@ -23,7 +23,7 @@ ordinal: 68000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 [요구사항](../../docs/features/03-institution.md#대학-주관-모임제출-서류)의 활동일부터 제출·재제출·금액/지출일·ETag 충돌·본인/담당자 조회·CSV 수식 방어·연계 삭제를 자동 검증한다.
+- [x] #1 [요구사항](../../docs/features/institution.md#대학-주관-모임제출-서류)의 활동일부터 제출·재제출·금액/지출일·ETag 충돌·본인/담당자 조회·CSV 수식 방어·연계 삭제를 자동 검증한다.
 <!-- AC:END -->
 
 ## Implementation Notes

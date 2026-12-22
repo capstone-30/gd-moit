@@ -4,12 +4,13 @@ title: '[SB-32] 외부 사용자 검증'
 status: Backlog
 assignee: []
 created_date: '2026-09-29T10:15:26Z'
-updated_date: '2026-12-19T14:25:13Z'
+updated_date: '2026-12-27T05:37:24Z'
 field_updated_at:
-  content: '2026-12-19T14:25:13.119Z'
+  content: '2026-12-27T05:37:24.098Z'
 labels:
   - SB
-dependencies: []
+dependencies:
+  - TASK-57
 priority: medium
 ordinal: 58000
 ---
@@ -18,7 +19,6 @@ ordinal: 58000
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
 - 제품 PB: 15
-- 선행: SB-31
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
