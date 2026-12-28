@@ -211,6 +211,18 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
   skip: !enabled,
 }, async (t) => {
   try {
+    await t.test(
+      "삭제가 연쇄되는 외래 키는 모두 인덱스로 찾을 수 있다",
+      async () => {
+        const { rows } = await pool.query(
+          `SELECT c.conrelid::regclass::text AS source,c.conname FROM pg_constraint c
+      WHERE c.contype='f' AND c.confdeltype='c' AND c.connamespace='public'::regnamespace
+      AND NOT EXISTS(SELECT 1 FROM pg_index i WHERE i.indrelid=c.conrelid AND i.indpred IS NULL AND i.indkey[0]=c.conkey[1])
+      ORDER BY source,c.conname`,
+        );
+        assert.deepEqual(rows, []);
+      },
+    );
     await fixture();
     await t.test(
       "tRPC는 공개 설정·본인 계정·역할 제한·서명된 커서를 검증한다",
