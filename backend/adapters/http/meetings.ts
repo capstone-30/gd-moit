@@ -50,7 +50,6 @@ export const meetings = {
     }),
   detail: student.input(meetingRef).query(async ({ ctx, input }) => {
     const data = await meeting.detail(ctx.db, ctx.actor, input.meetingId);
-    requireThat("hostId" in data, 404, "NOT_FOUND");
     return {
       data,
       etag: meeting.etag(data),

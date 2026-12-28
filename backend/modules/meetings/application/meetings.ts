@@ -1,4 +1,3 @@
-import type { MeetingSummary } from "../../../../shared/contracts";
 import { requireThat } from "../../../kernel/errors";
 import {
   termFor,
@@ -8,8 +7,10 @@ import {
 } from "../../campus/api";
 import {
   type Actor,
+  acceptsMembers,
   etag,
   intersection,
+  meetingSummary,
   nearIntersection,
   publicProfile,
   shouldReset,
@@ -64,12 +65,7 @@ async function proposalView(db: DB, actor: Actor, p: Record<string, any>) {
     myAccepted: accepted.some((r) => r.user_id === actor.id),
   };
 }
-export async function detail(
-  db: DB,
-  actor: Actor,
-  id: string,
-  summaryOnly = false,
-) {
+export async function detail(db: DB, actor: Actor, id: string) {
   const m = await getMeeting(db, actor, id),
     ms = await members(db, id),
     own = ms.find((r) => r.user_id === actor.id);
@@ -81,34 +77,15 @@ export async function detail(
     m.state === "confirmed"
       ? mine.includes(m.confirmed_slot)
       : common.some((s) => mine.includes(s));
-  const summary: MeetingSummary = {
-    id: m.id,
-    topic: m.topic,
-    type: m.type,
-    place: { id: m.place_id, name: m.place_name },
-    capacity: m.capacity,
+  const summary = meetingSummary(m, {
     memberCount: ms.length,
     isMember: Boolean(own),
-    state: m.state,
-    confirmation:
-      m.state === "confirmed"
-        ? {
-            date: m.confirmed_date,
-            slot: m.confirmed_slot,
-            source: m.confirmation_source,
-          }
-        : null,
     overlapsMyAvailability: overlap,
     canJoin:
       Boolean(own) ||
-      (m.state !== "proposing" &&
-        ms.length < m.capacity &&
-        (m.state !== "confirmed" || overlap) &&
+      (acceptsMembers(m, ms.length, overlap) &&
         !(await membershipConflict(db, actor.id, id))),
-    expiresAt: m.expires_at.toISOString(),
-    version: Number(m.version),
-  };
-  if (summaryOnly) return summary;
+  });
   const term =
     own && m.term_available
       ? {
