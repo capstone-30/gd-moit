@@ -211,6 +211,18 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
   skip: !enabled,
 }, async (t) => {
   try {
+    await t.test(
+      "삭제가 연쇄되는 외래 키는 모두 인덱스로 찾을 수 있다",
+      async () => {
+        const { rows } = await pool.query(
+          `SELECT c.conrelid::regclass::text AS source,c.conname FROM pg_constraint c
+      WHERE c.contype='f' AND c.confdeltype='c' AND c.connamespace='public'::regnamespace
+      AND NOT EXISTS(SELECT 1 FROM pg_index i WHERE i.indrelid=c.conrelid AND i.indpred IS NULL AND i.indkey[0]=c.conkey[1])
+      ORDER BY source,c.conname`,
+        );
+        assert.deepEqual(rows, []);
+      },
+    );
     await fixture();
     await t.test(
       "tRPC는 공개 설정·본인 계정·역할 제한·서명된 커서를 검증한다",
@@ -4158,6 +4170,126 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
           afterLeave.data.map((m: { id: string }) => m.id).sort(),
           [joined, other].sort(),
         );
+      },
+    );
+    await t.test(
+      "탐색은 겹침·최신순으로 페이지화하고 상세와 같은 요약을 반환한다",
+      async () => {
+        await fixture();
+        const viewer = users[6];
+        await availability(users[1], [other]);
+        await availability(users[2], [slot, other]);
+        const ids: string[] = [];
+        // 가능 시간: viewer·0·2는 slot, 1·2는 other가 겹친다.
+        for (const host of [0, 1, 2, 1, 0, 1, 0])
+          ids.push(await create(users[host], ids.length === 5 ? 2 : 3));
+        const [open, apart, mixed, fixedApart, proposing, full, blocked] = ids;
+        for (const [meetingId, user] of [
+          [mixed, users[1]],
+          [full, users[2]],
+          [blocked, users[3]],
+        ] as const)
+          assert.equal(
+            (await mutate("meetings.join", user, { meetingId })).status,
+            200,
+          );
+        await pool.query(
+          "UPDATE meetings SET state='confirmed',confirmed_date=$2,confirmed_slot=$3,confirmation_source='proposal' WHERE id=$1",
+          [fixedApart, today, other],
+        );
+        await pool.query("UPDATE meetings SET state='proposing' WHERE id=$1", [
+          proposing,
+        ]);
+        await pool.query(
+          "INSERT INTO blocks(blocker_id,blocked_id) VALUES($1,$2)",
+          [users[3].id, viewer.id],
+        );
+        // 같은 시각에 만든 모임도 id 순서로 빠짐없이 넘긴다.
+        await pool.query(
+          "UPDATE meetings SET created_at=date_trunc('second',now())-array_position($1::uuid[],id)/3*interval '1 minute' WHERE id=ANY($1)",
+          [ids],
+        );
+        const recent = (
+          await pool.query<{ id: string }>(
+            "SELECT id FROM meetings ORDER BY created_at DESC,id DESC",
+          )
+        ).rows.map((r) => r.id);
+        const overlapping = [open, proposing, blocked];
+        const expected = [
+          ...recent.filter((id) => overlapping.includes(id)),
+          ...recent.filter((id) => !overlapping.includes(id)),
+        ];
+        const pages = async (membership: string, limit: number) => {
+          const data: { id: string }[] = [];
+          let cursor: string | undefined;
+          do {
+            const page = await query(
+              "meetings.list",
+              { membership, limit, cursor },
+              viewer,
+            );
+            data.push(...page.data);
+            cursor = page.nextCursor ?? undefined;
+          } while (cursor);
+          return data;
+        };
+        for (const limit of [1, 2, 3, 20])
+          assert.deepEqual(
+            (await pages("unjoined", limit)).map((m) => m.id),
+            expected,
+          );
+        assert.deepEqual(
+          (await pages("all", 2)).map((m) => m.id),
+          recent,
+        );
+        const matchesDetail = async () => {
+          const list = await pages("all", 20);
+          for (const summary of list) {
+            const { data } = await query(
+              "meetings.detail",
+              { meetingId: summary.id },
+              viewer,
+            );
+            assert.deepEqual(
+              summary,
+              Object.fromEntries(
+                Object.keys(summary).map((key) => [key, data[key]]),
+              ),
+            );
+          }
+          return new Map(
+            list.map((m) => [m.id, m as { id: string; canJoin: boolean }]),
+          );
+        };
+        const summaries = await matchesDetail();
+        assert.deepEqual(
+          ids.filter((id) => summaries.get(id)!.canJoin),
+          [open, apart, mixed],
+        );
+        const first = await query(
+          "meetings.list",
+          { membership: "unjoined", limit: 1 },
+          viewer,
+        );
+        await pool.query("DELETE FROM meetings WHERE id=$1", [expected[0]]);
+        const next = await query(
+          "meetings.list",
+          { membership: "unjoined", limit: 1, cursor: first.nextCursor },
+          viewer,
+        );
+        assert.equal(next.data[0].id, expected[1]);
+        await availability(viewer, []);
+        const unset = (await pages("unjoined", 2)) as {
+          id: string;
+          overlapsMyAvailability: boolean;
+        }[];
+        assert.deepEqual(
+          unset.map((m) => m.id),
+          recent.filter((id) => id !== expected[0]),
+        );
+        assert.ok(unset.every((m) => !m.overlapsMyAvailability));
+        await matchesDetail();
+        await fixture();
       },
     );
     await t.test(

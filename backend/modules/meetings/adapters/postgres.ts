@@ -1,4 +1,15 @@
 import type { PoolClient } from "pg";
+import type { MeetingSummaryRow } from "../domain/meetings";
+
+type MeetingListRow = MeetingSummaryRow & {
+  member_count: number;
+  is_member: boolean;
+  is_overlapping: boolean;
+  has_conflict: boolean;
+  cursor_rank: number;
+  cursor_at: string;
+};
+
 export function repositories(client: Pick<PoolClient, "query">) {
   return {
     meetings: {
@@ -141,13 +152,37 @@ export function repositories(client: Pick<PoolClient, "query">) {
         ),
     },
     lists: {
-      listVisibleCandidates: (values: unknown[]) =>
-        client.query(
-          `SELECT m.id,to_char(m.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at FROM meetings m JOIN terms t ON t.id=m.term_id WHERE t.school_id=$1 AND m.expires_at>now()
-    AND ($2::text IS NULL OR m.type=$2)
-    AND ($3::timestamptz IS NULL OR (m.created_at,m.id)<($3::timestamptz,$4::uuid))
-    AND ($6::text='all' OR EXISTS(SELECT 1 FROM meeting_members mm WHERE mm.meeting_id=m.id AND mm.user_id=$5)=($6='joined'))
-    AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=$5 AND b.blocked_id=m.host_id) OR (b.blocked_id=$5 AND b.blocker_id=m.host_id)) ORDER BY m.created_at DESC,m.id DESC`,
+      // 겹침 판정은 상세 조회의 intersection 규칙과 같다. 전원의 가능 시간이 나와 겹치면 앞 순위로 둔다.
+      listVisibleMeetings: (values: unknown[]) =>
+        client.query<MeetingListRow>(
+          `WITH visible AS (
+      SELECT m.id,m.created_at,ms.member_count,ms.is_member,
+        CASE WHEN m.state='confirmed' THEN coalesce(m.confirmed_slot=ANY(mine.slots),false)
+        ELSE EXISTS(SELECT 1 FROM meeting_members mm
+          JOIN availability a ON a.user_id=mm.user_id AND a.term_id=m.term_id CROSS JOIN LATERAL unnest(a.slots) AS shared(slot)
+          WHERE mm.meeting_id=m.id AND shared.slot=ANY(mine.slots)
+          GROUP BY shared.slot HAVING count(DISTINCT mm.user_id)=ms.member_count) END AS is_overlapping
+      FROM meetings m JOIN terms t ON t.id=m.term_id JOIN schools s ON s.id=t.school_id
+      LEFT JOIN availability mine ON mine.user_id=$3 AND mine.term_id=m.term_id AND now()<(t.ends_on+30)::timestamp AT TIME ZONE s.timezone
+      CROSS JOIN LATERAL (SELECT count(*)::integer AS member_count,coalesce(bool_or(mm.user_id=$3),false) AS is_member
+        FROM meeting_members mm WHERE mm.meeting_id=m.id) ms
+      WHERE t.school_id=$1 AND m.expires_at>now() AND ($2::text IS NULL OR m.type=$2)
+      AND ($4::text='all' OR ms.is_member=($4='joined'))
+      AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=$3 AND b.blocked_id=m.host_id) OR (b.blocked_id=$3 AND b.blocker_id=m.host_id))
+    ), ranked AS (
+      SELECT *,CASE WHEN $4='unjoined' AND NOT is_overlapping THEN 1 ELSE 0 END AS cursor_rank FROM visible
+    ), page AS (
+      SELECT * FROM ranked WHERE $5::timestamptz IS NULL OR cursor_rank>$7::integer
+        OR (cursor_rank=$7 AND (created_at,id)<($5::timestamptz,$6::uuid))
+      ORDER BY cursor_rank,created_at DESC,id DESC LIMIT $8
+    )
+    SELECT m.id,m.topic,m.type,m.place_id,p.name AS place_name,m.capacity,m.state,m.confirmed_date,m.confirmed_slot,
+      m.confirmation_source,m.expires_at,m.version,page.member_count,page.is_member,page.is_overlapping,page.cursor_rank,
+      EXISTS(SELECT 1 FROM blocks b JOIN meeting_members mm ON mm.meeting_id=m.id
+        WHERE (b.blocker_id=$3 AND b.blocked_id=mm.user_id) OR (b.blocked_id=$3 AND b.blocker_id=mm.user_id)) AS has_conflict,
+      to_char(m.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at
+    FROM page JOIN meetings m ON m.id=page.id JOIN places p ON p.id=m.place_id
+    ORDER BY page.cursor_rank,m.created_at DESC,m.id DESC`,
           values,
         ),
       listComments: (values: unknown[]) =>
