@@ -183,6 +183,7 @@ Resources:
               timeoutSeconds: '540'
               runCommand:
                 - '/opt/moit/bin/deploy.sh "{{ Release }}" "{{ Sha256 }}" "{{ Migrate }}"'
+                - 'if [ -x /opt/moit/bin/demo-refresh.sh ]; then /opt/moit/bin/demo-refresh.sh; fi'
 
 Outputs:
   DeployRoleArn:
