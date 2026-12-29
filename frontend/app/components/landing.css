@@ -1,16 +1,33 @@
-/* Hallmark · macrostructure: Split Studio · genre: modern-minimal · theme: existing Moit Cobalt
- * audience: campus students and staff · use: school-email login · tone: calm and friendly
- * footer: existing statement · motion: existing press feedback
- * Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V4 */
+/* 비로그인 첫 화면. 첫 화면의 예시 시간표는 landing-demo.tsx가 단계별로 바꾸고,
+ * 아래 영역은 스크롤 위치에 맞춰 나타난다. 움직임은 모두 파일 끝의 모션 설정 안에 둔다. */
 .landing {
-  display: grid;
-  gap: var(--space-3xl);
-  padding-block: var(--space-xl);
+  --landing-heading: clamp(1.875rem, 4.2vw, 3rem);
+  --landing-spring: cubic-bezier(0.34, 1.5, 0.64, 1);
+  --landing-band: clamp(72px, 11vw, 136px);
 }
+.landing h1 > span {
+  display: block;
+  overflow: clip;
+  overflow-clip-margin: 0.1em;
+}
+.landing h1 > span > span {
+  display: block;
+}
+.landing-start {
+  min-height: 60px;
+  padding-inline: var(--space-xl);
+  font-size: 1.125rem;
+}
+.landing-start span {
+  transition: transform 240ms var(--ease-out);
+}
+
+/* 첫 화면 */
 .landing-intro {
   display: grid;
   gap: var(--space-2xl);
   align-items: center;
+  padding-bottom: var(--landing-band);
 }
 .landing-copy {
   display: grid;
@@ -18,69 +35,552 @@
   justify-items: start;
 }
 .landing-copy h1 {
-  font-size: var(--text-hero);
+  font-size: clamp(2.5rem, 5.6vw, 4rem);
+  line-height: 1.24;
 }
-.landing-copy .button {
-  white-space: normal;
+.landing-copy .school-label {
+  color: var(--color-accent);
+  font-size: var(--text-base);
+  font-weight: 700;
+}
+.landing-copy .lede {
+  max-width: 34ch;
+  font-size: 1.125rem;
+}
+
+/* 예시 시간표 */
+.landing-demo {
+  min-width: 0;
+  padding: var(--space-lg);
+  border-radius: 32px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-navigation);
+}
+.landing-demo-types {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-xs);
+  padding: var(--space-xs);
+  border-radius: var(--radius-control);
+  background: var(--color-paper);
+}
+.landing-demo-types button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--color-transparent);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 200ms var(--ease-out),
+    color 200ms var(--ease-out);
+}
+.landing-demo-types button[aria-pressed="true"] {
+  background: var(--color-surface);
+  color: var(--color-accent);
+  box-shadow: var(--shadow-control);
+}
+.landing-demo-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  margin-block: var(--space-md) var(--space-sm);
+}
+.landing-demo-status p {
+  font-size: var(--text-md);
+  font-weight: 750;
+  letter-spacing: -0.03em;
+}
+.landing-demo-status button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-transparent);
+  color: var(--color-muted);
+  cursor: pointer;
+}
+.landing-demo-status svg {
+  width: 22px;
+  fill: currentColor;
+}
+.landing-demo-grid {
+  display: grid;
+  grid-template-columns: 20px repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  align-items: center;
+}
+.landing-demo-grid > span {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 20px;
   text-align: center;
 }
+.landing-demo-grid > i {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 40px;
+  border-radius: 12px;
+  background: color-mix(
+    in oklch,
+    var(--color-accent) var(--fill),
+    var(--color-paper)
+  );
+  transition:
+    background 360ms var(--ease-out) var(--delay),
+    transform 520ms var(--landing-spring);
+}
+.landing-demo-grid > i > span {
+  display: flex;
+  gap: 3px;
+}
+.landing-demo-grid b {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  transform: scale(0);
+  transition: transform 420ms var(--landing-spring) var(--delay);
+}
+.landing-demo-grid b[data-on] {
+  transform: scale(1);
+}
+.landing-demo-grid > i[data-quiet] {
+  background: var(--color-paper);
+}
+.landing-demo-grid > i[data-quiet] b[data-on] {
+  background: var(--color-rule);
+}
+.landing-demo-grid > i[data-common] {
+  z-index: 1;
+  background: var(--color-accent);
+  transform: scale(1.12);
+}
+.landing-demo-grid > i[data-common] b {
+  transform: scale(0);
+}
+.landing-demo-grid > i > svg {
+  position: absolute;
+  width: 22px;
+}
+.landing-demo svg path,
+.landing-checks path {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.landing-demo-grid path,
+.landing-demo-result path,
+.landing-checks path {
+  fill: none;
+  stroke: var(--color-accent-ink);
+  stroke-width: 3;
+  stroke-dasharray: 1;
+}
+.landing-demo-grid path,
+.landing-demo-result path {
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0ms;
+}
+.landing-demo-grid > i[data-common] path,
+.landing-demo-result[data-open] path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 420ms var(--ease-out) 160ms;
+}
+.landing-demo-result {
+  display: grid;
+  margin-top: var(--space-md);
+  overflow: clip;
+  border-radius: 20px;
+  background: var(--color-paper);
+  transition: background 320ms var(--ease-out);
+}
+.landing-demo-result[data-open] {
+  background: var(--color-paper-2);
+}
+/* 등록 인원과 확정 결과를 같은 칸에 겹쳐 두고 위로 밀어 올리며 바꾼다. */
+.landing-demo-result > div {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 12px var(--space-md);
+  transition: transform 520ms var(--ease-out);
+}
+.landing-demo-result > div:last-child,
+.landing-demo-result[data-open] > div:first-child {
+  visibility: hidden;
+  transform: translateY(100%);
+  transition:
+    transform 520ms var(--ease-out),
+    visibility 0ms 520ms;
+}
+.landing-demo-result[data-open] > div:first-child {
+  transform: translateY(-100%);
+}
+.landing-demo-result[data-open] > div:last-child {
+  visibility: visible;
+  transform: none;
+  transition: transform 620ms var(--landing-spring);
+}
+.landing-demo-count {
+  display: flex;
+  gap: 6px;
+}
+.landing-demo-count b {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  transition:
+    background 200ms var(--ease-out),
+    border-color 200ms var(--ease-out);
+}
+.landing-demo-count b[data-on] {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+.landing-demo-result svg {
+  flex: none;
+  width: 40px;
+  padding: 9px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+}
+.landing-demo-result p {
+  display: grid;
+  min-width: 0;
+  line-height: 1.5;
+}
+.landing-demo-result span {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+/* 모임 유형: 화면 폭 전체를 흰 바탕으로 채운다. */
 .landing-types {
-  padding: var(--panel-padding);
-  border-radius: var(--radius-panel);
+  padding-block: var(--landing-band);
   background: var(--color-surface);
-  border: 1px solid var(--color-rule);
-  box-shadow: var(--shadow-surface);
+  box-shadow: 0 0 0 100vmax var(--color-surface);
+  clip-path: inset(0 -100vmax);
+}
+.landing-types h2,
+.landing-roles h2,
+.landing-close h2 {
+  font-size: var(--landing-heading);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.3;
+  text-wrap: balance;
 }
 .landing-types ul {
-  list-style: none;
-  padding: 0;
-  margin: var(--space-xl) 0 0;
   display: grid;
-  gap: var(--space-lg);
+  margin: var(--space-2xl) 0 0;
+  padding: 0;
+  list-style: none;
 }
 .landing-types li {
   display: grid;
-  gap: var(--space-xs);
+  gap: var(--space-lg);
+  align-items: center;
+  padding-block: var(--space-xl);
 }
-.landing-types strong {
-  color: var(--color-accent);
+.landing-types li + li {
+  border-top: 1px solid var(--color-rule);
 }
-.landing-types span,
+.landing-types h3 {
+  font-size: clamp(1.625rem, 3vw, 2.125rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.landing-types p,
 .landing-roles article p {
   color: var(--color-muted);
 }
+.landing-types li > div:first-child p {
+  font-size: 1.125rem;
+}
+.landing-day {
+  display: grid;
+  gap: var(--space-sm);
+}
+.landing-day > div {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+.landing-day i,
+.landing-day b {
+  grid-row: 1;
+  height: 48px;
+  border-radius: 14px;
+}
+.landing-day i {
+  display: grid;
+  place-items: center;
+  background: var(--color-paper);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-style: normal;
+  font-weight: 600;
+}
+.landing-day b {
+  position: absolute;
+  inset-block: 0;
+  display: grid;
+  place-items: center;
+  color: var(--color-accent-ink);
+  font-size: var(--text-sm);
+  left: calc((100% + 6px) / 6 * (var(--start) - 1));
+  width: calc((100% + 6px) / 6 * var(--span) - 6px);
+  background: var(--color-accent);
+}
+.landing-day p {
+  font-size: var(--text-sm);
+}
+
+/* 역할별 이용 안내 */
 .landing-roles {
   display: grid;
-  gap: var(--space-lg);
+  gap: var(--space-xl);
+  padding-block: var(--landing-band);
 }
 .landing-roles > div {
   display: grid;
-  gap: var(--space-xl);
+  gap: var(--space-lg);
 }
 .landing-roles article {
   display: grid;
+  grid-template-rows: auto auto 1fr;
   align-content: start;
-  gap: var(--space-sm);
+  gap: var(--space-md);
+  padding: var(--panel-padding);
+  border-radius: 32px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-surface);
 }
 .landing-roles h3 {
-  font-size: var(--text-base);
+  letter-spacing: -0.03em;
+}
+.landing-checks,
+.landing-progress {
+  align-self: end;
+  display: grid;
+  gap: var(--space-sm);
+  margin: var(--space-md) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.landing-checks li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding-inline: var(--space-md);
+  border-radius: 16px;
+  background: var(--color-paper);
+  font-weight: 700;
+}
+.landing-checks svg {
+  width: 26px;
+  padding: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+}
+.landing-progress {
+  gap: var(--space-lg);
+}
+.landing-progress > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-sm);
+  align-items: baseline;
+  font-weight: 700;
+}
+.landing-progress strong {
+  color: var(--color-accent);
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+}
+.landing-progress i {
+  grid-column: 1 / -1;
+  height: 12px;
+  overflow: clip;
+  border-radius: var(--radius-pill);
+  background: var(--color-paper);
+}
+.landing-progress i::before {
+  content: "";
+  display: block;
+  width: var(--done);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-accent);
+  transform-origin: left;
+}
+
+/* 마무리: 푸터와 바로 이어지도록 본문 아래 여백을 없앤다. */
+.main:has(> .landing) {
+  padding-bottom: 0;
+}
+.landing-close {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-xl);
+  padding-block: var(--landing-band);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  text-align: center;
+  box-shadow: 0 0 0 100vmax var(--color-accent);
+  clip-path: inset(0 -100vmax);
+}
+.landing-close .button.primary {
+  background: var(--color-surface);
+  border-color: var(--color-surface);
+  color: var(--color-accent);
+}
+.landing-close :focus-visible {
+  outline-color: var(--color-accent-ink);
+}
+
+@media (hover: hover) {
+  .landing-start:hover span {
+    transform: translateX(6px);
+  }
+  .landing-close .button.primary:hover:not(:disabled) {
+    background: var(--color-paper-2);
+    border-color: var(--color-paper-2);
+    color: var(--color-accent);
+  }
+  .landing-demo-types button:hover {
+    color: var(--color-ink);
+  }
+  .landing-demo-status button:hover {
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
 }
 @media (min-width: 48rem) {
-  .landing-intro {
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-    gap: var(--space-3xl);
+  .landing-types li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-2xl);
   }
   .landing-roles > div {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-3xl);
+  }
+}
+@media (min-width: 60rem) {
+  .landing-intro {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    min-height: min(100svh - var(--content-top), 780px);
+    padding-bottom: var(--space-3xl);
   }
 }
 @media (max-width: 39.99rem) {
-  .landing {
-    padding-block: var(--space-sm);
-    gap: var(--space-2xl);
+  .landing-copy h1 {
+    font-size: min(2.5rem, 10.2vw);
   }
-  .landing-copy .button {
+  .landing-start {
     width: 100%;
+    padding-inline: var(--space-md);
+  }
+  .landing-demo {
+    margin-inline: calc(var(--space-sm) * -1);
+    padding: var(--space-md);
+    border-radius: var(--radius-panel);
+  }
+  .landing-roles article {
+    padding: var(--space-lg);
+    border-radius: var(--radius-panel);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing h1 > span > span {
+    animation: landing-line 900ms var(--ease-out) both;
+  }
+  .landing h1 > span:nth-child(2) > span {
+    animation-delay: 110ms;
+  }
+  .landing h1 > span:nth-child(3) > span {
+    animation-delay: 220ms;
+  }
+  .landing-copy > :not(h1) {
+    animation: landing-rise 800ms var(--ease-out) 420ms both;
+  }
+  .landing-copy > .school-label {
+    animation-delay: 0ms;
+  }
+  .landing-demo {
+    animation: landing-rise 900ms var(--ease-out) 260ms both;
+  }
+  .landing-demo-status p {
+    animation: landing-caption 360ms var(--ease-out);
+  }
+  @supports (animation-timeline: view()) {
+    .landing-reveal {
+      animation: landing-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
+    }
+    .landing-day b {
+      animation: landing-slide var(--ease-out) both;
+      animation-timeline: view();
+      animation-range: entry 60% cover 38%;
+    }
+    .landing-checks li,
+    .landing-progress i::before {
+      animation: landing-pop var(--ease-out) both;
+      animation-timeline: view();
+      animation-range: entry 40% cover 24%;
+    }
+    .landing-progress i::before {
+      animation-name: landing-grow;
+    }
+  }
+}
+@keyframes landing-line {
+  from {
+    transform: translateY(105%);
+  }
+}
+@keyframes landing-rise {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+@keyframes landing-caption {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes landing-slide {
+  from {
+    left: 0;
+    opacity: 0;
+  }
+}
+@keyframes landing-pop {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.94);
+  }
+}
+@keyframes landing-grow {
+  from {
+    transform: scaleX(0);
   }
 }
