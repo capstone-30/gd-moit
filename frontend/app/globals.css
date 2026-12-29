@@ -1,3 +1,4 @@
+@import "../fonts/nanum-square-neo/nanum-square-neo.css";
 @import "../tokens.css";
 * {
   box-sizing: border-box;
@@ -100,7 +101,7 @@ h1 {
   font-family: var(--font-display);
   margin: 0;
   font-weight: 800;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.03em;
   line-height: 1.35;
   font-size: var(--text-title);
 }
