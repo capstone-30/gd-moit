@@ -20,7 +20,7 @@
   --radius-panel: 28px;
   --color-shadow: oklch(28% 0.025 260 / 0.04);
   --color-shadow-raised: oklch(28% 0.025 260 / 0.07);
-  --color-accent-hover: oklch(43% 0.16 264);
+  --color-accent-hover: #0a498d;
   --shadow-surface:
     inset 0 1px 0 var(--color-surface), 0 2px 4px var(--color-shadow),
     0 8px 24px var(--color-shadow);
@@ -34,10 +34,10 @@
   --text-hero: clamp(2rem, 4vw, 3rem);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --dur-short: 120ms;
-  --color-paper-2: oklch(94.5% 0.018 264);
-  --color-accent: oklch(48% 0.16 264);
+  --color-paper-2: oklch(94.5% 0.018 254);
+  --color-accent: #0d57a7;
   --color-accent-ink: oklch(99.5% 0.003 85);
-  --color-focus: oklch(40% 0.15 264);
+  --color-focus: #083f7b;
   --color-error: oklch(45% 0.16 28);
   --color-transparent: transparent;
   --space-xs: 4px;

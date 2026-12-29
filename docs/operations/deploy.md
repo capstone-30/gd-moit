@@ -70,6 +70,7 @@ sudo systemctl list-timers moit-retention.timer
 ### 배포 확인·장애 대응
 
 - 서비스가 재시작 한도에 도달하거나 일일 삭제 작업이 실패하면 경보를 전송한다. 서비스와 삭제 작업 로그는 보관 기한이 적용된 `journalctl -u moit -u moit-retention`으로 확인한다.
+- 인증 메일 발송 실패는 `MAIL_UNAVAILABLE`로 기록하고 SMTP 오류 분류가 있으면 `MAIL_UNAVAILABLE_EAUTH`(인증 실패)처럼 뒤에 붙인다. 이 기록은 경보를 전송하지 않으므로 로그인 장애가 접수되면 먼저 확인한다.
 - 배포 직후에는 `/api/trpc/configuration`의 HTTPS 응답과 가입 차단 상태를 확인한다. 문제가 발생하면 `/opt/moit/current`를 직전 호환 릴리스로 되돌려 재시작하며, [서버 설치](#서버-설치)에 명시된 롤백 제한을 준수한다.
 
 ## 스테이징 합성 계정 시연

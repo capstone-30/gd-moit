@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <!-- Hallmark · pre-emit critique: P5 H5 E4 S4 R5 V4 -->
   <title>모잇 — 함께 모이는 두 사람</title>
-  <rect width="64" height="64" rx="16" fill="#2D56B6"/>
+  <rect width="64" height="64" rx="14.72" fill="#0D57A7"/>
   <g fill="#F9F6F0">
     <circle cx="24" cy="18" r="4"/>
     <circle cx="40" cy="18" r="4"/>
