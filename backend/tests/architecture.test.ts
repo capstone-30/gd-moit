@@ -4,6 +4,7 @@ import { dirname, relative, resolve, sep } from "node:path";
 import test from "node:test";
 import { parseSync } from "oxc-parser";
 import { auditOperator } from "../adapters/audit";
+import { sendOtp as sendMail } from "../adapters/mail";
 import { sendOtp } from "../modules/identity/api";
 import { deliverDeletions } from "../modules/operations/application/delivery";
 import { changeAccountRole } from "../modules/operations/application/operations";
@@ -268,6 +269,43 @@ test("메일 실패는 포트로 전달되며 OTP 폐기 트랜잭션 완료 뒤
     { id: "challenge", email: "synthetic@example.org", code: "123456" },
   );
   assert.deepEqual(events, ["send"]);
+});
+
+test("메일 서버 오류는 수신 주소 없이 분류 코드만 기록한다", async (t) => {
+  const settings = {
+    DEMO_LOGIN: undefined,
+    TEST_MAIL_DIR: undefined,
+    SMTP_HOST: "127.0.0.1",
+    SMTP_PORT: "1",
+    SMTP_FROM: "sender@example.test",
+  };
+  const previous = Object.keys(settings).map(
+    (key) => [key, process.env[key]] as const,
+  );
+  const apply = (entries: (readonly [string, string | undefined])[]) => {
+    for (const [key, value] of entries)
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+  };
+  const log = t.mock.method(console, "error", () => {});
+  try {
+    apply(Object.entries(settings));
+    await assert.rejects(
+      sendMail({
+        id: "challenge",
+        code: "123456",
+        email: "student@example.test",
+      }),
+      { status: 503, code: "MAIL_UNAVAILABLE" },
+    );
+  } finally {
+    apply(previous);
+  }
+  assert.equal(log.mock.callCount(), 1);
+  const line = String(log.mock.calls[0].arguments[0]);
+  assert.deepEqual(Object.keys(JSON.parse(line)), ["code", "at"]);
+  assert.match(JSON.parse(line).code, /^MAIL_UNAVAILABLE_E[A-Z]+$/);
+  assert.doesNotMatch(line, /student|123456/);
 });
 
 test("삭제 전달 실패는 완료 기록을 남기지 않고 재시도 성공 뒤에만 기록한다", async () => {
