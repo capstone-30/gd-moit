@@ -1,7 +1,57 @@
-import type { NearIntersection } from "../../../../shared/contracts";
+import type {
+  MeetingSummary,
+  NearIntersection,
+} from "../../../../shared/contracts";
 
 export type Actor = { id: string; school_id: string };
 export type { NearIntersection };
+export type MeetingSummaryRow = {
+  id: string;
+  topic: string;
+  type: MeetingSummary["type"];
+  place_id: string;
+  place_name: string;
+  capacity: number;
+  state: string;
+  confirmed_date: string | null;
+  confirmed_slot: number | null;
+  confirmation_source: string | null;
+  expires_at: Date;
+  version: string | number;
+};
+export const meetingSummary = (
+  m: MeetingSummaryRow,
+  viewer: Pick<
+    MeetingSummary,
+    "memberCount" | "isMember" | "overlapsMyAvailability" | "canJoin"
+  >,
+): MeetingSummary => ({
+  id: m.id,
+  topic: m.topic,
+  type: m.type,
+  place: { id: m.place_id, name: m.place_name },
+  capacity: m.capacity,
+  state: m.state,
+  confirmation:
+    m.state === "confirmed"
+      ? {
+          date: m.confirmed_date!,
+          slot: m.confirmed_slot!,
+          source: m.confirmation_source!,
+        }
+      : null,
+  expiresAt: m.expires_at.toISOString(),
+  version: Number(m.version),
+  ...viewer,
+});
+export const acceptsMembers = (
+  m: Pick<MeetingSummaryRow, "state" | "capacity">,
+  memberCount: number,
+  overlap: boolean,
+) =>
+  m.state !== "proposing" &&
+  memberCount < m.capacity &&
+  (m.state !== "confirmed" || overlap);
 export const publicProfile = (r: {
   department: string | null;
   entry_year: number | null;
