@@ -182,7 +182,10 @@ Resources:
             inputs:
               timeoutSeconds: '540'
               runCommand:
+                # 항목들은 한 sh 스크립트로 이어지고 마지막 종료 코드만 보고된다. deploy.sh가 실패하면 바로 중단한다.
+                - 'set -e'
                 - '/opt/moit/bin/deploy.sh "{{ Release }}" "{{ Sha256 }}" "{{ Migrate }}"'
+                - 'if [ -x /opt/moit/bin/demo-refresh.sh ]; then /opt/moit/bin/demo-refresh.sh; fi'
 
 Outputs:
   DeployRoleArn:

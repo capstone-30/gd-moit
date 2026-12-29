@@ -10,7 +10,7 @@
 | --- | --- |
 | 애플리케이션 서버 | 서울(`ap-northeast-2`) Lightsail Linux IPv4 2GB 단일 인스턴스에 [Node.js 24.24.0](../../mise.toml)과 `systemd`를 구성한다. |
 | 데이터베이스 | 암호화 관리형 PostgreSQL 2GB Standard를 사용하며 `public mode`를 끄고 `DATABASE_CA`로 인증서를 검증한다. 마이그레이션은 별도 계정으로 하위 호환 변경부터 적용한다. |
-| 메일 발송 | Amazon SES SMTP를 발송 전용 자격 증명으로 연결하고 DKIM·SPF·DMARC를 설정한다. |
+| 메일 발송 | Amazon SES SMTP를 발송 전용 자격 증명으로 연결한다. 465 포트는 TLS로 연결하고 그 외 포트는 STARTTLS가 실패하면 발송을 중단한다. DKIM·SPF·DMARC를 설정한다. |
 | 네트워크·프록시 | 고정 IP, DNS, Caddy TLS를 적용해 외부에는 80/443 포트만 개방한다. Caddy는 `X-Real-IP`를 덮어쓰고 요청 접근 로그는 비활성화하며 SSH는 운영자 IP로 제한한다. |
 
 ### 보안·환경 분리

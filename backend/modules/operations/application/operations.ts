@@ -1,7 +1,7 @@
 import type { AccountRole } from "../../../../shared/account";
 import { requireThat } from "../../../kernel/errors";
 import { refreshDocumentRequirements } from "../../hosted/api";
-import { deleteAccount } from "../../profile/api";
+import { deleteAccount, revokePendingOtp } from "../../profile/api";
 import type { DB } from "../../../transaction";
 import { cleanup } from "./retention";
 
@@ -22,6 +22,7 @@ export async function changeAccountRole(
   await audit.record(user.id, `account.role.${role}`, reason);
   await db.operations.changeRole([userId, role]);
   await db.operations.revokeSessions([userId]);
+  await revokePendingOtp(db, userId);
 }
 export async function reviewReport(
   db: DB,

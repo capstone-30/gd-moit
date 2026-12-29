@@ -110,11 +110,14 @@ export async function saveAvailability(
     updatedAt: row.updated_at.toISOString(),
   };
 }
+export async function revokePendingOtp(db: DB, userId: string) {
+  await db.profile.removeAccountChallenges([userId]);
+}
 export async function deleteAccount(db: DB, actor: Actor) {
   const affected = (await db.profile.listAffectedMeetings([actor.id])).rows;
   // Tombstones are written in the same transaction, including hosted meetings.
   await db.profile.recordAccountDeletion([actor.id]);
-  await db.profile.removeAccountChallenges([actor.id]);
+  await revokePendingOtp(db, actor.id);
   await db.profile.deleteUser([actor.id]);
   for (const m of affected) await revalidate(db, m.meeting_id, false);
 }
