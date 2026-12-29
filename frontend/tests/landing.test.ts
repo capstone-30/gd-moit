@@ -11,6 +11,7 @@ import { commonSlots, scenarios } from "../app/components/landing-demo";
 test("랜딩은 스크립트 실행 전에도 소개·모임 유형·로그인 경로와 확정된 예시를 표시한다", () => {
   const html = renderToStaticMarkup(createElement(Landing));
   assert.equal(html.match(/<h1/g)?.length, 1);
+  assert.match(html, /우리 학교 모임, <strong>모잇<\/strong>/);
   assert.equal(html.match(/href="\/login"/g)?.length, 2);
   for (const label of Object.values(meetingTypes))
     assert.match(html, new RegExp(`<h3>${label}</h3>`));
