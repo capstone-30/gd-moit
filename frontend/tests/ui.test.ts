@@ -1087,7 +1087,7 @@ test("보호 화면 목적지 헤더는 클라이언트 값 대신 실제 요청
   );
 });
 
-test("차선 가능 시간표·유형별 추천 후보·시간표 클릭 연동을 렌더링한다", async () => {
+test("차선 가능 시간표·유형별 추천 후보·시간표 클릭 연동을 렌더링한다", async (t) => {
   const { Coordination } = await import("../app/components/meeting");
   const termSlots = [
     { slot: 101, startsAt: "09:30:00", endsAt: "10:20:00" },
@@ -1128,6 +1128,7 @@ test("차선 가능 시간표·유형별 추천 후보·시간표 클릭 연동�
   assert.match(nearHtml, /개별 가능 시간은 공개하지 않고/);
   assert.match(nearHtml, /<button[^>]*aria-pressed="true"/);
 
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse(range.min) });
   const hostProposalHtml = renderToStaticMarkup(
     createElement(Coordination, {
       m: {

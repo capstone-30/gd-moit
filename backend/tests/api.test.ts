@@ -837,10 +837,23 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
               .status,
             400,
           );
+          const pending = randomUUID();
+          await pool.query(
+            "INSERT INTO otp_challenges(id,school_id,email,code_hmac,expires_at) SELECT $1,school_id,email,'synthetic',now()+interval '10 minutes' FROM users WHERE id=$2",
+            [pending, target.id],
+          );
+          const hasPendingOtp = async () =>
+            (
+              await pool.query("SELECT 1 FROM otp_challenges WHERE id=$1", [
+                pending,
+              ])
+            ).rowCount === 1;
           await assert.rejects(run("institution"));
+          assert.ok(await hasPendingOtp());
           assert.equal((await query("me", undefined, target)).role, "student");
           auditOk = true;
           await run("institution");
+          assert.equal(await hasPendingOtp(), false);
           assert.equal(
             await query("me", undefined, target, 401),
             "UNAUTHENTICATED",
@@ -4561,6 +4574,32 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
         assert.equal(
           attempts.find((r) => r.status === 200)!.body.user.role,
           "student",
+        );
+        await pool.query(
+          "INSERT INTO school_domains(domain,school_id) VALUES('former.example',$1)",
+          [school],
+        );
+        const former = await pre("auth.issueOtp", {
+          email: "user@former.example",
+        });
+        assert.equal(former.status, 200);
+        const challengeId = former.body.challengeId;
+        const { code } = JSON.parse(
+          await readFile(join(mailDir!, `${challengeId}.json`), "utf8"),
+        );
+        await pool.query(
+          "DELETE FROM school_domains WHERE domain='former.example'",
+        );
+        const denied = await pre("auth.login", { ...body, challengeId, code });
+        assert.equal(denied.status, 401);
+        assert.equal(denied.error.appCode, "OTP_DISCARDED");
+        assert.equal(
+          (
+            await pool.query("SELECT 1 FROM otp_challenges WHERE id=$1", [
+              challengeId,
+            ])
+          ).rowCount,
+          0,
         );
         const staffId = randomUUID();
         await pool.query(
