@@ -54,7 +54,9 @@ export default function Landing() {
     <div className="landing">
       <section className="landing-intro" aria-labelledby="landing-title">
         <div className="landing-copy">
-          <p className="school-label">같은 학교, 같은 관심사</p>
+          <p className="school-label">
+            우리 학교 모임, <strong>모잇</strong>
+          </p>
           <h1 id="landing-title">
             <span>
               <span>혼자 하던 공부도,</span>
