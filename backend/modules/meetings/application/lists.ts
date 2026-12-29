@@ -1,9 +1,8 @@
-import type { MeetingSummary } from "../../../../shared/contracts";
 import { type Page, paginate } from "../../../kernel/pagination";
+import { acceptsMembers, meetingSummary } from "../domain/meetings";
 import {
   type Actor,
   commentView,
-  detail,
   getMeeting,
   members,
   publicProfile,
@@ -16,47 +15,29 @@ export async function listMeetings(
   filter: { type: string | null; membership: string },
   p: Page,
 ) {
-  const ranked = filter.membership === "unjoined";
   const rows = (
-    await db.lists.listVisibleCandidates([
+    await db.lists.listVisibleMeetings([
       actor.school_id,
       filter.type,
-      ranked ? null : (p.after?.at ?? null),
-      p.after?.id ?? null,
       actor.id,
       filter.membership,
+      p.after?.at ?? null,
+      p.after?.id ?? null,
+      filter.membership === "unjoined" ? (p.after?.rank ?? 0) : 0,
+      p.limit + 1,
     ])
   ).rows;
-  // shortcut: scan pilot meetings for overlap ranking; move ranking into SQL if the dataset grows.
-  const selected: {
-    id: string;
-    cursor_at: string;
-    cursor_rank?: number;
-    data: MeetingSummary;
-  }[] = [];
-  for (const row of rows) {
-    const data = await detail(db, actor, row.id, true);
-    const rank = data.overlapsMyAvailability ? 0 : 1;
-    if (ranked && p.after) {
-      const afterRank = p.after.rank ?? 0;
-      if (
-        rank < afterRank ||
-        (rank === afterRank &&
-          (row.cursor_at > p.after.at ||
-            (row.cursor_at === p.after.at && row.id >= p.after.id)))
-      )
-        continue;
-    }
-    selected.push({
-      id: row.id,
-      cursor_at: row.cursor_at,
-      ...(ranked ? { cursor_rank: rank } : {}),
-      data,
-    });
-    if (!ranked && selected.length > p.limit) break;
-  }
-  if (ranked) selected.sort((a, b) => a.cursor_rank! - b.cursor_rank!);
-  return paginate(selected, p, (v) => v.data);
+  return paginate(rows, p, (m) =>
+    meetingSummary(m, {
+      memberCount: m.member_count,
+      isMember: m.is_member,
+      overlapsMyAvailability: m.is_overlapping,
+      canJoin:
+        m.is_member ||
+        (acceptsMembers(m, m.member_count, m.is_overlapping) &&
+          !m.has_conflict),
+    }),
+  );
 }
 export async function comments(db: DB, actor: Actor, id: string, p: Page) {
   await getMeeting(db, actor, id);
