@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, relative, resolve, sep } from "node:path";
 import test from "node:test";
+import nodemailer from "nodemailer";
 import { parseSync } from "oxc-parser";
 import { auditOperator } from "../adapters/audit";
 import { sendOtp as sendMail } from "../adapters/mail";
@@ -271,41 +272,41 @@ test("메일 실패는 포트로 전달되며 OTP 폐기 트랜잭션 완료 뒤
   assert.deepEqual(events, ["send"]);
 });
 
-test("메일 서버 오류는 수신 주소 없이 분류 코드만 기록한다", async (t) => {
-  const settings = {
-    DEMO_LOGIN: undefined,
-    TEST_MAIL_DIR: undefined,
-    SMTP_HOST: "127.0.0.1",
-    SMTP_PORT: "1",
-    SMTP_FROM: "sender@example.test",
+test("메일 서버 오류는 수신 주소와 OTP 없이 분류 코드와 시각만 기록한다", async (t) => {
+  const challenge = {
+    id: "challenge",
+    code: "123456",
+    email: "student@example.test",
   };
-  const previous = Object.keys(settings).map(
-    (key) => [key, process.env[key]] as const,
-  );
-  const apply = (entries: (readonly [string, string | undefined])[]) => {
-    for (const [key, value] of entries)
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-  };
-  const log = t.mock.method(console, "error", () => {});
-  try {
-    apply(Object.entries(settings));
-    await assert.rejects(
-      sendMail({
-        id: "challenge",
-        code: "123456",
-        email: "student@example.test",
-      }),
-      { status: 503, code: "MAIL_UNAVAILABLE" },
+  const at = "2026-01-01T00:00:00.000Z";
+  t.mock.timers.enable({ apis: ["Date"], now: new Date(at) });
+  t.mock.property(process, "env", {
+    ...process.env,
+    DEMO_LOGIN: "false",
+    TEST_MAIL_DIR: "",
+  });
+  const transport = nodemailer.createTransport({ streamTransport: true });
+  t.mock.method(nodemailer, "createTransport", () => transport);
+  t.mock.method(transport, "sendMail", async () => {
+    throw Object.assign(
+      new Error(`550 Rejected ${challenge.email} (OTP ${challenge.code})`),
+      { code: "EENVELOPE" },
     );
-  } finally {
-    apply(previous);
-  }
+  });
+  const log = t.mock.method(console, "error", () => {});
+
+  await assert.rejects(sendMail(challenge), {
+    status: 503,
+    code: "MAIL_UNAVAILABLE",
+  });
+
   assert.equal(log.mock.callCount(), 1);
-  const line = String(log.mock.calls[0].arguments[0]);
-  assert.deepEqual(Object.keys(JSON.parse(line)), ["code", "at"]);
-  assert.match(JSON.parse(line).code, /^MAIL_UNAVAILABLE_E[A-Z]+$/);
-  assert.doesNotMatch(line, /student|123456/);
+  const [line, ...extra] = log.mock.calls[0].arguments;
+  assert.deepEqual(extra, []);
+  assert.deepEqual(JSON.parse(String(line)), {
+    code: "MAIL_UNAVAILABLE_EENVELOPE",
+    at,
+  });
 });
 
 test("삭제 전달 실패는 완료 기록을 남기지 않고 재시도 성공 뒤에만 기록한다", async () => {
