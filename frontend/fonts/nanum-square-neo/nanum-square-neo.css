@@ -1,0 +1,22 @@
+/* 네이버 공식 배포본(hangeul.naver.com)을 수정하지 않고 사용한다. 라이선스는 LICENSE를 따른다. */
+@font-face {
+  font-family: "NanumSquareNeo";
+  src: url("./NanumSquareNeoTTF-bRg.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "NanumSquareNeo";
+  src: url("./NanumSquareNeoTTF-cBd.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "NanumSquareNeo";
+  src: url("./NanumSquareNeoTTF-dEb.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}

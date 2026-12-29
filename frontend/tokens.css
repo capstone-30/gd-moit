@@ -9,7 +9,8 @@
   --color-muted: oklch(46% 0.018 260);
   --color-rule: oklch(90% 0.008 260);
   --color-border: oklch(58% 0.016 260);
-  --font-body: system-ui, "Noto Sans KR", "Malgun Gothic", sans-serif;
+  --font-body:
+    "NanumSquareNeo", system-ui, "Noto Sans KR", "Malgun Gothic", sans-serif;
   --font-display: var(--font-body);
   --layout-width: 1040px;
   --layout-gutter: 24px;
