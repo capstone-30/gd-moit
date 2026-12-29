@@ -3,6 +3,15 @@ import { mkdir, writeFile } from "node:fs/promises";
 import nodemailer from "nodemailer";
 import { ApiError } from "../kernel/errors";
 import { demoEnabled } from "../modules/campus/api";
+import { logError } from "./log";
+
+// SMTP 오류 문구에는 수신 주소가 들어갈 수 있으므로 오류 분류 코드만 기록한다.
+function mailErrorCode(error: unknown) {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "string" && /^E[A-Z]+$/.test(code)
+    ? `MAIL_UNAVAILABLE_${code}`
+    : "MAIL_UNAVAILABLE";
+}
 export async function sendOtp(challenge: {
   id: string;
   code: string;
@@ -35,7 +44,8 @@ export async function sendOtp(challenge: {
         text: `인증번호: ${challenge.code}\n10분 이내에 입력해주세요.`,
       });
     }
-  } catch {
+  } catch (error) {
+    logError(mailErrorCode(error));
     throw new ApiError(503, "MAIL_UNAVAILABLE");
   }
 }

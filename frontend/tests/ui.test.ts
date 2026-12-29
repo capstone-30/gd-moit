@@ -36,6 +36,20 @@ import {
   requestError,
   rpc,
 } from "../app/components/trpc";
+import config from "../next.config";
+
+test("모든 경로에 프레임 차단과 주소 보호 정책을 적용한다", () => {
+  const [rule] = config.headers();
+  assert.equal(rule.source, "/:path*");
+  const headers = new Headers();
+  for (const { key, value } of rule.headers) headers.set(key, value);
+  assert.match(
+    headers.get("Content-Security-Policy") ?? "",
+    /frame-ancestors 'none'/,
+  );
+  assert.equal(headers.get("Referrer-Policy"), "same-origin");
+  assert.equal(headers.get("X-Content-Type-Options"), "nosniff");
+});
 
 test("가능 시간 폼은 부모의 미저장·저장 중 상태와 저장된 선택을 표시한다", () => {
   const props = {

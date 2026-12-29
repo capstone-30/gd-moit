@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, relative, resolve, sep } from "node:path";
 import test from "node:test";
+import nodemailer from "nodemailer";
 import { parseSync } from "oxc-parser";
 import { auditOperator } from "../adapters/audit";
+import { sendOtp as sendMail } from "../adapters/mail";
 import { sendOtp } from "../modules/identity/api";
 import { deliverDeletions } from "../modules/operations/application/delivery";
 import { changeAccountRole } from "../modules/operations/application/operations";
@@ -268,6 +270,43 @@ test("메일 실패는 포트로 전달되며 OTP 폐기 트랜잭션 완료 뒤
     { id: "challenge", email: "synthetic@example.org", code: "123456" },
   );
   assert.deepEqual(events, ["send"]);
+});
+
+test("메일 서버 오류는 수신 주소와 OTP 없이 분류 코드와 시각만 기록한다", async (t) => {
+  const challenge = {
+    id: "challenge",
+    code: "123456",
+    email: "student@example.test",
+  };
+  const at = "2026-01-01T00:00:00.000Z";
+  t.mock.timers.enable({ apis: ["Date"], now: new Date(at) });
+  t.mock.property(process, "env", {
+    ...process.env,
+    DEMO_LOGIN: "false",
+    TEST_MAIL_DIR: "",
+  });
+  const transport = nodemailer.createTransport({ streamTransport: true });
+  t.mock.method(nodemailer, "createTransport", () => transport);
+  t.mock.method(transport, "sendMail", async () => {
+    throw Object.assign(
+      new Error(`550 Rejected ${challenge.email} (OTP ${challenge.code})`),
+      { code: "EENVELOPE" },
+    );
+  });
+  const log = t.mock.method(console, "error", () => {});
+
+  await assert.rejects(sendMail(challenge), {
+    status: 503,
+    code: "MAIL_UNAVAILABLE",
+  });
+
+  assert.equal(log.mock.callCount(), 1);
+  const [line, ...extra] = log.mock.calls[0].arguments;
+  assert.deepEqual(extra, []);
+  assert.deepEqual(JSON.parse(String(line)), {
+    code: "MAIL_UNAVAILABLE_EENVELOPE",
+    at,
+  });
 });
 
 test("삭제 전달 실패는 완료 기록을 남기지 않고 재시도 성공 뒤에만 기록한다", async () => {
