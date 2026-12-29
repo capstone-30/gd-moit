@@ -51,6 +51,10 @@ async function limit(
     );
   await db.auth.recordSend([kind, keyHash]);
 }
+async function schoolForEmail(db: DB, email: string) {
+  const domain = email.slice(email.lastIndexOf("@") + 1);
+  return (await db.auth.findSchoolDomain([domain])).rows[0]?.school_id;
+}
 export async function issueOtp(db: DB, emailInput: string, ip: string) {
   const email = normalizeEmail(emailInput),
     c = await settings(db);
@@ -62,9 +66,11 @@ export async function issueOtp(db: DB, emailInput: string, ip: string) {
       "INVALID_INPUT",
     );
   requireThat(await registrationReady(db, c), 503, "REGISTRATION_UNAVAILABLE");
-  const domain = email.slice(email.lastIndexOf("@") + 1);
-  const school = (await db.auth.findSchoolDomain([domain])).rows[0];
-  requireThat(school && school.school_id === c.school_id, 400, "INVALID_INPUT");
+  requireThat(
+    (await schoolForEmail(db, email)) === c.school_id,
+    400,
+    "INVALID_INPUT",
+  );
   await limit(db, "email", email, 5, 60);
   await limit(db, "ip", ip, 20, 0);
   const id = db.runtime.newId(),
@@ -72,7 +78,7 @@ export async function issueOtp(db: DB, emailInput: string, ip: string) {
   await db.auth.removeChallengesForEmail([email]);
   await db.auth.createChallenge([
     id,
-    school.school_id,
+    c.school_id,
     email,
     db.runtime.security.hmac(`otp:${id}:${email}:${code}`),
   ]);
@@ -122,13 +128,20 @@ export async function login(
     );
   }
   let user = await findUserByEmail(db, otp.email);
+  if (
+    otp.school_id !== c.school_id ||
+    (user && user.school_id !== otp.school_id) ||
+    (await schoolForEmail(db, otp.email)) !== otp.school_id
+  ) {
+    await db.auth.removeChallenge([otp.id]);
+    return { error: new ApiError(401, "OTP_DISCARDED") };
+  }
   if (!user) {
     requireThat(
       await registrationReady(db, c),
       503,
       "REGISTRATION_UNAVAILABLE",
     );
-    requireThat(otp.school_id === c.school_id, 503, "REGISTRATION_UNAVAILABLE");
     user = (
       await db.auth.registerUser([otp.school_id, otp.email, c.privacy_version])
     ).rows[0];
