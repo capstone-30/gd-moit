@@ -12,15 +12,25 @@ import {
   ProjectNotices,
 } from "../app/components/hosted-meetings";
 import Dashboard from "../app/institutions/dashboard";
-import { summarizeDemo as summarizeEsgDemo } from "../app/institutions/demo";
+import {
+  esgHeadline,
+  isRecorded,
+  periodLabel,
+  periodMonths,
+  previousMonth,
+  recordedMonths,
+  summarizeDemo as summarizeEsgDemo,
+  termMonths,
+  termOf,
+  termRecorded,
+} from "../app/institutions/demo";
 
-const summarizeDemo = (
-  month: string,
-  type: Parameters<typeof summarizeEsgDemo>[1],
-) => {
-  const { areas, ...summary } = summarizeEsgDemo(month, type);
+type DemoType = Parameters<typeof summarizeEsgDemo>[1];
+const summarizeDemo = (month: string, type: DemoType) => {
+  const { areas, ...summary } = summarizeEsgDemo([month], type);
   return summary;
 };
+const autumn = ["2026-09", "2026-10", "2026-11"];
 
 test("기관 시연은 월·유형을 함께 적용하고 지표와 주제별 합계를 일치시킨다", () => {
   assert.deepEqual(summarizeDemo("2026-10", "study"), {
@@ -29,13 +39,28 @@ test("기관 시연은 월·유형을 함께 적용하고 지표와 주제별 �
     members: 7,
     fillRate: 100,
     topics: [
-      { topic: "학습 나눔", meetings: 1, members: 4, confirmed: 1 },
-      { topic: "자원순환 실천", meetings: 1, members: 3, confirmed: 1 },
+      {
+        topic: "학습 나눔",
+        area: "S",
+        meetings: 1,
+        members: 4,
+        confirmed: 1,
+      },
+      {
+        topic: "자원순환 실천",
+        area: "E",
+        meetings: 1,
+        members: 3,
+        confirmed: 1,
+      },
     ],
   });
-  const all = summarizeDemo("", "");
-  assert.equal(all.fillRate, 81);
-  for (const month of ["", "2026-09", "2026-10", "2026-11"]) {
+  assert.equal(summarizeEsgDemo(autumn, "").fillRate, 81);
+  for (const months of [
+    autumn,
+    recordedMonths,
+    ...recordedMonths.map((m) => [m]),
+  ]) {
     for (const type of [
       "",
       "study",
@@ -43,7 +68,7 @@ test("기관 시연은 월·유형을 함께 적용하고 지표와 주제별 �
       "lunch",
       "reflection",
     ] as const) {
-      const { areas, ...s } = summarizeEsgDemo(month, type);
+      const { areas, ...s } = summarizeEsgDemo(months, type);
       assert.deepEqual(
         areas.map((a) => a.area),
         ["E", "S", "G"],
@@ -81,16 +106,96 @@ test("기관 시연은 월·유형을 함께 적용하고 지표와 주제별 �
     members: 3,
     fillRate: 100,
     topics: [
-      { topic: "공동체 운영 회고", meetings: 1, members: 3, confirmed: 1 },
+      {
+        topic: "공동체 운영 회고",
+        area: "G",
+        meetings: 1,
+        members: 3,
+        confirmed: 1,
+      },
     ],
   });
 });
 
 test("기관 지표는 합성 데이터이며 평가 점수·고유 인원으로 해석하지 않도록 고지한다", () => {
   const html = renderToStaticMarkup(createElement(Dashboard));
-  assert.match(html, /ESG 평가 점수를 뜻하지 않습니다/);
-  assert.match(html, /실제 학교·학생의 활동이나 ESG 평가 결과가 아닙니다/);
-  assert.match(html, /중복을 포함하며 실제 참석 인원이 아닙니다/);
+  assert.match(html, /시연용 예시 숫자/);
+  assert.match(html, /실제 학교 활동이나 ESG 평가 점수가 아니에요/);
+  assert.match(html, /같은 학생이 여러 번 들어갈 수 있고/);
+  assert.match(html, /실제로 참석한 사람 수는 아니에요/);
+  assert.match(html, /활동을 마쳤다는 뜻도 아니에요/);
+});
+
+test("학기는 3월과 9월에 시작하고 2학기는 다음 해 2월까지 이어진다", () => {
+  assert.deepEqual(termMonths(termOf("2026-10")), [
+    "2026-09",
+    "2026-10",
+    "2026-11",
+    "2026-12",
+    "2027-01",
+    "2027-02",
+  ]);
+  for (const [month, label] of [
+    ["2026-02", "2025년 2학기 전체"],
+    ["2026-03", "2026년 1학기 전체"],
+    ["2026-08", "2026년 1학기 전체"],
+    ["2026-09", "2026년 2학기 전체"],
+    ["2027-01", "2026년 2학기 전체"],
+  ])
+    assert.equal(periodLabel({ term: termOf(month), month: "" }), label);
+  assert.equal(previousMonth("2026-01"), "2025-12");
+});
+
+test("합성 기록이 있는 달과 학기만 고를 수 있다", () => {
+  assert.equal(recordedMonths[0], "2025-10");
+  assert.equal(recordedMonths.at(-1), "2026-12");
+  assert.equal(recordedMonths.length, 15);
+  // 모임이 없던 달도 기록이 있으면 0건으로 볼 수 있다.
+  assert.equal(isRecorded("2026-11"), true);
+  assert.equal(isRecorded("2025-09"), false);
+  assert.equal(isRecorded("2027-01"), false);
+  assert.equal(termRecorded(termOf("2025-10")), true);
+  assert.equal(termRecorded(termOf("2025-08")), false);
+  assert.equal(termRecorded(termOf("2027-03")), false);
+});
+
+test("제목은 지난달과 비교하고 비교할 수 없으면 건수만 말한다", () => {
+  const headline = (month: string, type: DemoType = "", term = termOf(month)) =>
+    esgHeadline(
+      { term, month },
+      summarizeEsgDemo(periodMonths({ term, month }), type).members,
+      month ? summarizeEsgDemo([previousMonth(month)], type).members : 0,
+    ).join(" ");
+  assert.equal(headline("2026-10"), "10월 참여가 9월보다 5건 늘었어요");
+  assert.equal(headline("2026-06"), "6월 참여가 5월보다 6건 줄었어요");
+  assert.equal(headline("2026-12", "coffee"), "12월에는 2건 참여했어요");
+  assert.equal(headline("2026-04", "coffee"), "4월 참여는 3월과 같아요");
+  assert.equal(headline("2026-11"), "11월에는 참여한 활동이 없어요");
+  assert.equal(headline("2025-12"), "2025년 12월 참여가 11월보다 5건 줄었어요");
+  assert.equal(
+    headline("", "", termOf("2026-03")),
+    "2026년 1학기에는 모두 47건 참여했어요",
+  );
+  assert.equal(
+    headline("", "", termOf("2026-09")),
+    "2026년 2학기에는 모두 34건 참여했어요",
+  );
+});
+
+test("첫 화면은 기록이 있는 달만 막대 버튼으로 보여 주고 고른 달을 알린다", () => {
+  const html = renderToStaticMarkup(createElement(Dashboard));
+  const bars = [
+    ...html.matchAll(/aria-label="(\d+월 참여 \d+건)" aria-pressed="(\w+)"/g),
+  ].map(([, label, pressed]) => [label, pressed]);
+  assert.deepEqual(bars, [
+    ["9월 참여 10건", "false"],
+    ["10월 참여 15건", "true"],
+    ["11월 참여 0건", "false"],
+    ["12월 참여 9건", "false"],
+  ]);
+  assert.match(html, /aria-label="월 고르기: 2026년 10월"/);
+  assert.match(html, /aria-label="다음 학기" aria-disabled="true"/);
+  assert.match(html, /aria-label="이전 학기" aria-disabled="false"/);
 });
 
 import { documentsComplete } from "../../shared/activity-documents";

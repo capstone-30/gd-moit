@@ -55,12 +55,17 @@ export function PopupDialog({
   onClose,
   children,
   actions,
+  className = "",
+  closeOnBackdrop = false,
 }: {
   title: string;
   open: boolean;
   onClose: () => void;
   children: ReactNode;
   actions?: ReactNode;
+  className?: string;
+  // 잃을 입력이 없는 팝업에서만 켠다.
+  closeOnBackdrop?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null),
     titleId = useId();
@@ -76,10 +81,29 @@ export function PopupDialog({
       document.body.style.overflow = overflow;
     };
   }, [open]);
+  // 배경을 누르면 이벤트 대상이 dialog 자신이므로, 안쪽 여백을 누른 경우와 좌표로 구분한다.
+  useEffect(() => {
+    const node = dialog.current;
+    if (!open || !closeOnBackdrop || !node) return;
+    function pressed(event: PointerEvent) {
+      const box = node?.getBoundingClientRect();
+      if (
+        event.target === node &&
+        box &&
+        (event.clientX < box.left ||
+          event.clientX > box.right ||
+          event.clientY < box.top ||
+          event.clientY > box.bottom)
+      )
+        onClose();
+    }
+    node.addEventListener("click", pressed);
+    return () => node.removeEventListener("click", pressed);
+  }, [open, closeOnBackdrop, onClose]);
   return (
     <dialog
       ref={dialog}
-      className="popup-dialog"
+      className={`popup-dialog ${className}`}
       aria-labelledby={titleId}
       onKeyDown={(event) => handleEscape(event, onClose)}
       onCancel={(event) => {
