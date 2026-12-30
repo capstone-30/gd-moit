@@ -15,16 +15,14 @@ import { RequestError } from "./trpc";
 export function CapacityDots({
   capacity,
   memberCount,
+  label = `정원 ${capacity}명 중 ${memberCount}명 참여`,
 }: {
   capacity: number;
   memberCount: number;
+  label?: string;
 }) {
   return (
-    <span
-      className="capacity-dots"
-      role="img"
-      aria-label={`정원 ${capacity}명 중 ${memberCount}명 참여`}
-    >
+    <span className="capacity-dots" role="img" aria-label={label}>
       {Array.from({ length: capacity }, (_, i) => (
         <i
           // biome-ignore lint/suspicious/noArrayIndexKey: 각 점은 정원 내 고정 위치를 나타낸다.
@@ -126,13 +124,13 @@ export function LoadFeedback({
   );
 }
 // 페이지를 넘기면 누른 버튼이 사라지거나 바뀌므로, 목록 바로 위 제목으로 포커스와 스크롤을 옮긴다.
-// 목록 항목(카드·글) 안의 제목은 건너뛰고, 팝업 안에서는 그 팝업의 제목만 찾는다.
+// 목록 항목(카드·글)과 묶음 소제목은 건너뛰고, 팝업 안에서는 그 팝업의 제목만 찾는다.
 export function listHeading(button: HTMLElement) {
   const scope = button.closest("dialog") ?? document;
   return [...scope.querySelectorAll<HTMLElement>("h1,h2,h3")]
     .filter(
       (heading) =>
-        !heading.closest("li,article") &&
+        !heading.closest("li,article,.list-panel") &&
         (scope !== document || !heading.closest("dialog")) &&
         Boolean(
           heading.compareDocumentPosition(button) &
@@ -238,7 +236,7 @@ export function Heading({
   description,
   children,
 }: {
-  title: string;
+  title: ReactNode;
   description?: string;
   children?: ReactNode;
 }) {

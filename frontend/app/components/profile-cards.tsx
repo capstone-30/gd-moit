@@ -1,5 +1,6 @@
 "use client";
 import { createContext, type ReactNode, useEffect, useState } from "react";
+import { Icon, type IconName, IconTile } from "./icons";
 import { ConfirmDialog, PopupDialog } from "./popup";
 
 // 저장 후 닫을 때 메시지를 넘기면 닫힌 팝업 대신 설정 메뉴 위에 표시한다.
@@ -8,11 +9,31 @@ export const CloseProfileCard = createContext((_message?: string) => {});
 export type ProfileCard = {
   id: string;
   label: string;
+  icon: IconName;
+  // 메뉴 행에 보여 줄 설명과 현재 값
+  help?: string;
+  value?: string;
+  // 같은 group끼리 한 묶음으로 표시한다.
+  group?: string;
   content: ReactNode;
   dirty?: boolean;
   busy?: boolean;
   onDiscard?: () => void;
 };
+
+export function ProfileHeader({ children }: { children?: ReactNode }) {
+  return (
+    <div className="profile-header">
+      <span className="profile-mark" aria-hidden="true">
+        <Icon name="profile" size={32} />
+      </span>
+      <div>
+        <h1>프로필</h1>
+        {children && <p className="lede">{children}</p>}
+      </div>
+    </div>
+  );
+}
 
 export default function ProfileCards({ cards }: { cards: ProfileCard[] }) {
   const [active, setActive] = useState<string | null>(null),
@@ -58,37 +79,51 @@ export default function ProfileCards({ cards }: { cards: ProfileCard[] }) {
     close();
   }
   const current = cards.find((card) => card.id === active);
+  const groups = [...new Set(cards.map((card) => card.group))];
   return (
     <>
       <p className="feedback success-message" role="status">
         {notice}
       </p>
-      <ul className="profile-settings-menu" aria-label="프로필 설정">
-        {cards.map((card) => (
-          <li key={card.id}>
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              onClick={() => open(card.id)}
-            >
-              <span>{card.label}</span>
-              <svg
-                viewBox="0 0 24 24"
-                width="20"
-                height="20"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m9 5 7 7-7 7" />
-              </svg>
-            </button>
-          </li>
+      <div className="list-groups">
+        {groups.map((group) => (
+          <section
+            className="list-panel"
+            key={group ?? ""}
+            aria-label={group ?? "프로필 설정"}
+          >
+            {group && (
+              <div className="list-panel-heading">
+                <h2>{group}</h2>
+              </div>
+            )}
+            <ul className="rows">
+              {cards
+                .filter((card) => card.group === group)
+                .map((card) => (
+                  <li key={card.id}>
+                    <button
+                      type="button"
+                      className="row row-button"
+                      aria-haspopup="dialog"
+                      onClick={() => open(card.id)}
+                    >
+                      <IconTile name={card.icon} />
+                      <span className="row-text">
+                        <strong>{card.label}</strong>
+                        {card.help && <span>{card.help}</span>}
+                      </span>
+                      {card.value && (
+                        <span className="row-value">{card.value}</span>
+                      )}
+                      <Icon name="right" size={20} />
+                    </button>
+                  </li>
+                ))}
+            </ul>
+          </section>
         ))}
-      </ul>
+      </div>
       {cards.map((card) => (
         <PopupDialog
           key={card.id}

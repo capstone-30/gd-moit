@@ -1,5 +1,9 @@
 "use client";
-import { type UseQueryResult, useQuery } from "@tanstack/react-query";
+import {
+  type UseQueryResult,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type { inferRouterInputs } from "@trpc/server";
 import { useCallback, useMemo, useState } from "react";
 import type { AppRouter } from "../../../backend/adapters/http/trpc";
@@ -110,6 +114,46 @@ export function useHostedMeetings(
     ),
   );
   return { ...state, ...pagination };
+}
+export function useHostedOverview() {
+  const trpc = useTRPC();
+  return useQueryState(
+    useQuery(
+      trpc.hostedMeetings.overview.queryOptions(undefined, queryOptions),
+    ),
+  );
+}
+// 화면을 바꾸지 않고 최신 현황을 다시 불러온다. 결과는 홈 화면에도 반영된다.
+export function useFetchHostedOverview() {
+  const trpc = useTRPC(),
+    client = useQueryClient();
+  return useCallback(
+    () => client.fetchQuery(trpc.hostedMeetings.overview.queryOptions()),
+    [client, trpc],
+  );
+}
+export function useProject(projectId: string) {
+  const trpc = useTRPC();
+  return useQueryState(
+    useQuery(trpc.projects.detail.queryOptions({ projectId }, queryOptions)),
+  );
+}
+export function useHostedMeeting(meetingId: string) {
+  const trpc = useTRPC();
+  return useQueryState(
+    useQuery(
+      trpc.hostedMeetings.detail.queryOptions({ meetingId }, queryOptions),
+    ),
+  );
+}
+// 공지와 모임 등록은 진행 단계, 제출 현황, 프로젝트 집계를 함께 바꾸므로 담당자 조회를 모두 다시 불러온다.
+export function useRefreshHosted() {
+  const trpc = useTRPC(),
+    client = useQueryClient();
+  return useCallback(() => {
+    void client.invalidateQueries(trpc.hostedMeetings.pathFilter());
+    void client.invalidateQueries(trpc.projects.pathFilter());
+  }, [client, trpc]);
 }
 export function useProjects() {
   const trpc = useTRPC();

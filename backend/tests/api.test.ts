@@ -956,7 +956,7 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
         assert.ok(id);
         assert.deepEqual(
           (await read("projects.detail", staff, { projectId: id })).body,
-          { id, title: "프로젝트", activityType: "plogging" },
+          (await read("projects.list", staff, {})).body.data[0],
         );
         assert.equal(
           (await read("projects.detail", users[0], { projectId: id })).status,
@@ -2073,6 +2073,271 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
       },
     );
     await t.test(
+      "담당자 집계: 진행 단계·미제출 학생 수·조회 순서·권한·만료",
+      async () => {
+        const [staff, otherStaff] = await Promise.all(
+          [0, 1].map(async () => {
+            const u = {
+              id: randomUUID(),
+              raw: randomUUID(),
+              school_id: school,
+            };
+            await pool.query(
+              "INSERT INTO users(id,school_id,email,role,privacy_version,privacy_acknowledged_at) VALUES($1,$2,$3,'institution','test-v1',now())",
+              [u.id, school, `${u.id}@school.example`],
+            );
+            await pool.query(
+              "INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '7 days')",
+              [u.id, hash(u.raw)],
+            );
+            return u;
+          }),
+        );
+        const studentEmails = ["user0@school.example", "user1@school.example"];
+        async function project(
+          activityType: string,
+          titles: string[],
+          title = activityType,
+        ) {
+          const created = await mutate("projects.create", staff, {
+            title,
+            activityType,
+          });
+          const batch = await mutate("projects.createMeetings", staff, {
+            projectId: created.body.id,
+            meetings: titles.map((title) => ({ title, studentEmails })),
+          });
+          assert.equal(batch.status, 200, JSON.stringify(batch.error));
+          return {
+            id: created.body.id as string,
+            ids: batch.body.meetings.map((m: { id: string }) => m.id) as [
+              string,
+              ...string[],
+            ],
+          };
+        }
+        const plogging = await project("plogging", ["가", "나", "다", "라"]),
+          general = await project("general", ["마"]);
+        const [first, second, third] = plogging.ids;
+        // 활동일은 학교 시간대의 오늘을 기준으로 옮긴다.
+        const moveTo = (id: string, days: number) =>
+          pool.query(
+            "UPDATE hosted_meetings SET activity_date=(now() AT TIME ZONE 'UTC')::date+$2::integer,slot=$3,place_id=$4 WHERE id=$1",
+            [id, days, slot, place],
+          );
+        const submit = async (user: (typeof users)[number], id: string) => {
+          const response = await mutate("hostedMeetings.submit", user, {
+            meetingId: id,
+            content: "활동",
+            outcome: "성과",
+          });
+          assert.equal(response.status, 200, JSON.stringify(response.error));
+        };
+        const overview = async () =>
+          (await read("hostedMeetings.overview", staff)).body;
+        const titles = (meetings: { title: string }[]) =>
+          meetings.map((m) => m.title);
+
+        assert.equal(
+          (await read("hostedMeetings.overview", users[0])).status,
+          403,
+        );
+        assert.deepEqual(
+          (await read("hostedMeetings.overview", otherStaff)).body,
+          {
+            missingCount: 0,
+            stages: { waiting: 0, unscheduled: 0, upcoming: 0, done: 0 },
+            waiting: [],
+            unscheduled: [],
+            upcoming: [],
+          },
+        );
+        const before = await overview();
+        assert.equal(before.missingCount, 0);
+        assert.equal(before.stages.unscheduled, 5);
+        // 먼저 등록한 모임부터, 함께 등록한 모임은 이름순으로 보여 준다.
+        assert.deepEqual(titles(before.unscheduled), [
+          "가",
+          "나",
+          "다",
+          "라",
+          "마",
+        ]);
+
+        await moveTo(first, -2);
+        const scheduleReminder = await mutate("hostedMeetings.publish", staff, {
+          stage: "unscheduled",
+          meetingIds: [...plogging.ids, ...general.ids],
+          title: "일정 안내",
+          body: "일정을 정해 주세요.",
+        });
+        assert.equal(scheduleReminder.status, 409);
+        await moveTo(second, -5);
+        await moveTo(third, 0);
+        // 요구 서류가 없는 모임은 활동일이 지나면 완료다.
+        await moveTo(general.ids[0], -1);
+        await submit(users[0], second);
+        const current = await overview();
+        const waiting = await query(
+          "hostedMeetings.list",
+          { stage: "waiting", limit: 1 },
+          staff,
+        );
+        const nextWaiting = await query(
+          "hostedMeetings.list",
+          { stage: "waiting", limit: 1, cursor: waiting.nextCursor },
+          staff,
+        );
+        assert.deepEqual(titles([...waiting.data, ...nextWaiting.data]), [
+          "나",
+          "가",
+        ]);
+        assert.deepEqual(current.stages, {
+          waiting: 2,
+          unscheduled: 1,
+          upcoming: 1,
+          done: 1,
+        });
+        assert.equal(current.missingCount, 3);
+        assert.deepEqual(titles(current.waiting), ["나", "가"]);
+        assert.equal(current.waiting[0].submittedCount, 1);
+        assert.equal(current.waiting[0].stage, "waiting");
+        assert.deepEqual(titles(current.unscheduled), ["라"]);
+        assert.deepEqual(titles(current.upcoming), ["다"]);
+
+        const { expiresAt, ...summary } = (
+          await read("projects.detail", staff, { projectId: plogging.id })
+        ).body;
+        assert.ok(new Date(expiresAt) > new Date());
+        assert.deepEqual(summary, {
+          id: plogging.id,
+          title: "plogging",
+          activityType: "plogging",
+          meetingCount: 4,
+          memberCount: 8,
+          missingCount: 3,
+          stages: { waiting: 2, unscheduled: 1, upcoming: 1, done: 0 },
+        });
+
+        // 전원이 내면 활동일 당일이라도 완료로 바뀐다.
+        await submit(users[1], second);
+        await submit(users[0], third);
+        await submit(users[1], third);
+        const reminder = {
+          stage: "waiting",
+          meetingIds: [first, second],
+          title: "제출 안내",
+          body: "서류를 제출해 주세요.",
+        };
+        assert.equal(
+          (await mutate("hostedMeetings.publish", staff, reminder)).status,
+          409,
+        );
+        assert.equal(
+          (
+            await pool.query(
+              "SELECT id FROM hosted_notices WHERE meeting_id=$1 AND title=$2",
+              [first, reminder.title],
+            )
+          ).rowCount,
+          0,
+        );
+        assert.equal(
+          (
+            await mutate("hostedMeetings.publish", staff, {
+              ...reminder,
+              meetingIds: [first],
+            })
+          ).status,
+          200,
+        );
+        const after = await overview();
+        assert.deepEqual(after.stages, {
+          waiting: 1,
+          unscheduled: 1,
+          upcoming: 0,
+          done: 3,
+        });
+        assert.equal(after.missingCount, 2);
+        assert.deepEqual(
+          titles(
+            (await query("hostedMeetings.list", { stage: "waiting" }, staff))
+              .data,
+          ),
+          ["가"],
+        );
+        // 단계로 걸러도 커서 페이지가 이어진다.
+        const page = await query(
+          "hostedMeetings.list",
+          { stage: "done", limit: 2 },
+          staff,
+        );
+        const rest = await query(
+          "hostedMeetings.list",
+          { stage: "done", limit: 2, cursor: page.nextCursor },
+          staff,
+        );
+        assert.deepEqual([...titles(page.data), ...titles(rest.data)].sort(), [
+          "나",
+          "다",
+          "마",
+        ]);
+        assert.equal(rest.nextCursor, null);
+        await query("hostedMeetings.list", { stage: "waiting" }, users[0], 403);
+        await query("hostedMeetings.list", { stage: "unknown" }, staff, 400);
+
+        await pool.query(
+          "UPDATE hosted_projects SET expires_at=now()-interval '1 second' WHERE id=$1",
+          [plogging.id],
+        );
+        const expired = await overview();
+        assert.equal(expired.missingCount, 0);
+        assert.deepEqual(expired.stages, {
+          waiting: 0,
+          unscheduled: 0,
+          upcoming: 0,
+          done: 1,
+        });
+        const numbered = Array.from({ length: 60 }, (_, i) => `${i + 1}조`);
+        const numberedProject = await project(
+          "general",
+          numbered.slice(0, 20),
+          "번호순",
+        );
+        for (const start of [20, 40]) {
+          const batch = await mutate("projects.createMeetings", staff, {
+            projectId: numberedProject.id,
+            meetings: numbered
+              .slice(start, start + 20)
+              .map((title) => ({ title, studentEmails })),
+          });
+          assert.equal(batch.status, 200, JSON.stringify(batch.error));
+        }
+        const filters = { projectId: numberedProject.id, limit: 50 };
+        const firstPage = await query("hostedMeetings.list", filters, staff);
+        assert.ok(firstPage.nextCursor);
+        const lastPage = await query(
+          "hostedMeetings.list",
+          { ...filters, cursor: firstPage.nextCursor },
+          staff,
+        );
+        assert.deepEqual(titles(firstPage.data), numbered.slice(0, 50));
+        assert.deepEqual(titles(lastPage.data), numbered.slice(50));
+        assert.equal(lastPage.nextCursor, null);
+        const home = await overview();
+        assert.deepEqual(
+          titles(
+            home.unscheduled.filter(
+              (m: { projectId: string }) => m.projectId === numberedProject.id,
+            ),
+          ),
+          numbered,
+        );
+        for (const user of [staff, otherStaff])
+          assert.equal((await mutate("account.delete", user)).status, 200);
+      },
+    );
+    await t.test(
       "대학 주관 모임: 학생 배정·일정 권한/경합·여러 모임 공지·서류·만료/탈퇴 삭제",
       async () => {
         async function account(role: AccountRole) {
@@ -2146,11 +2411,11 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
           isMember: false,
         };
         assert.deepEqual((await query("hostedMeetings.list", {}, staff)).data, [
-          { ...summary, submittedCount: 0 },
+          { ...summary, submittedCount: 0, stage: "unscheduled" },
         ]);
         assert.deepEqual(
           (await query("hostedMeetings.list", {}, student)).data,
-          [{ ...summary, isMember: true }],
+          [{ ...summary, isMember: true, documentsSubmitted: false }],
         );
         assert.equal(
           (
@@ -2336,11 +2601,29 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
           false,
         );
         assert.deepEqual((await query("hostedMeetings.list", {}, staff)).data, [
-          { ...summary, memberCount: 2, submittedCount: 1 },
+          {
+            ...summary,
+            memberCount: 2,
+            submittedCount: 1,
+            stage: "upcoming",
+          },
         ]);
         assert.deepEqual(
           (await query("hostedMeetings.list", {}, student)).data,
-          [{ ...summary, memberCount: 2, isMember: true }],
+          [
+            {
+              ...summary,
+              memberCount: 2,
+              isMember: true,
+              documentsSubmitted: true,
+            },
+          ],
+        );
+        // 다른 참여자가 제출한 서류를 본인이 제출한 것으로 표시하지 않는다.
+        assert.equal(
+          (await query("hostedMeetings.list", {}, peer)).data[0]
+            .documentsSubmitted,
+          false,
         );
         for (const kind of ["activity", "expenses"]) {
           const file = await read("hostedMeetings.download", staff, {
@@ -4135,6 +4418,7 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
           users[4],
         );
         assert.equal(first.data.length, 1);
+        assert.equal(first.pendingCount, 2);
         assert.ok(first.nextCursor);
         const second = await query(
           "meetings.list",

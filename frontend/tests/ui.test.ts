@@ -2,8 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { type ComponentProps, createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { MeetingSummary } from "../../shared/contracts";
+import type {
+  HostedMeetingSummary,
+  Me,
+  MeetingSummary,
+} from "../../shared/contracts";
 import { slotMatchesDate } from "../../shared/date";
+import { summarizeSlots } from "../../shared/slots";
 import {
   reusableSlots,
   type SavedAvailability,
@@ -22,13 +27,20 @@ import {
 } from "../app/components/coordination-suggestions";
 import { loadAccountContext } from "../app/components/data";
 import { DateSlotFields } from "../app/components/date-slot-fields";
-import { HostedMeetingCard } from "../app/components/hosted-meetings";
+import {
+  StaffMeetingRow,
+  SubmissionSummary,
+} from "../app/components/hosted-status";
+import { HostedMeetingRow, MeetingRow } from "../app/components/list-rows";
+import { groupByState } from "../app/components/managed-meetings";
 import { JoinGuidance, Participant } from "../app/components/meeting";
-import { MeetingCard } from "../app/components/meeting-card";
+import { groupByOverlap } from "../app/components/meeting-list";
 import { navigationLinks } from "../app/components/navigation";
 import Popup, { ConfirmDialog } from "../app/components/popup";
+import { withdrawalConfirmation } from "../app/components/profile-consent";
 import { SlotOptions } from "../app/components/slot-options";
 import { Slots } from "../app/components/slots";
+import { isRepeatedClick } from "../app/components/step-flow";
 import { analyzeTimetable } from "../app/components/timetable-image";
 import {
   QueryProvider,
@@ -340,7 +352,7 @@ test("인증 실패 시 변경을 중단하고 재시도 시간과 행 번호를
     globalThis.fetch = original;
   }
 });
-test("하단 메뉴는 계정 유형을 구분하고 상세·개설 화면에서 하나의 메뉴만 활성화한다", () => {
+test("주 메뉴는 계정 유형을 구분하고 상세·개설 화면에서 하나의 메뉴만 활성화한다", () => {
   for (const [institution, cases] of [
     [
       false,
@@ -417,30 +429,34 @@ test("하단 메뉴는 계정 유형을 구분하고 상세·개설 화면에서
   );
 });
 
-test("참여 불가 모임도 상세를 열 수 있고 관리 카드는 관리 화면으로 연결한다", () => {
-  const meeting: ComponentProps<typeof MeetingCard>["meeting"] = {
-    id: "example",
-    topic: "함께 공부하기",
-    type: "study",
-    place: { id: "place", name: "공개 장소" },
-    expiresAt: "2026-12-01T00:00:00Z",
-    version: 1,
-    capacity: 4,
-    memberCount: 2,
-    state: "undecided",
-    confirmation: null,
-    overlapsMyAvailability: true,
-    canJoin: true,
-    isMember: false,
-  };
+const listed: MeetingSummary = {
+  id: "example",
+  topic: "함께 공부하기",
+  type: "study",
+  place: { id: "place", name: "공개 장소" },
+  expiresAt: "2026-12-01T00:00:00Z",
+  version: 1,
+  capacity: 4,
+  memberCount: 2,
+  state: "undecided",
+  confirmation: null,
+  overlapsMyAvailability: true,
+  canJoin: true,
+  isMember: false,
+};
+
+test("참여 불가 모임도 상세를 열 수 있고 관리 행은 관리 화면으로 연결한다", () => {
+  const meeting = listed;
   const view = (
-    overrides: Partial<ComponentProps<typeof MeetingCard>["meeting"]> = {},
+    overrides: Partial<MeetingSummary> = {},
     managed = false,
+    hasAvailability = true,
   ) =>
     renderToStaticMarkup(
-      createElement(MeetingCard, {
+      createElement(MeetingRow, {
         meeting: { ...meeting, ...overrides },
         managed,
+        hasAvailability,
       }),
     );
   const html = view();
@@ -452,24 +468,31 @@ test("참여 불가 모임도 상세를 열 수 있고 관리 카드는 관리 �
   ] as const)
     assert.ok(view({ type }).includes(label));
   assert.match(html, /aria-label="정원 4명 중 2명 참여"/);
+  assert.match(html, /2자리 남음/);
   assert.match(html, /href="\/meetings\/example"/);
   const nonoverlap = view({ overlapsMyAvailability: false });
   assert.match(nonoverlap, /내 가능 시간과 겹치지 않음/);
   assert.doesNotMatch(nonoverlap, /참여 불가/);
-  for (const overrides of [
-    { canJoin: false },
-    { memberCount: 4, canJoin: false },
-    { state: "proposing", canJoin: false },
-  ]) {
+  assert.match(nonoverlap, /data-inactive="true"/);
+  assert.doesNotMatch(
+    view({ overlapsMyAvailability: false }, false, false),
+    /겹치지 않음|data-inactive/,
+  );
+  assert.match(
+    view({ overlapsMyAvailability: false, canJoin: false }, false, false),
+    /상세 보기 · 참여 불가/,
+  );
+  for (const [overrides, reason] of [
+    [{ canJoin: false }, "<strong>참여 불가"],
+    [{ memberCount: 4, canJoin: false }, "모집 마감"],
+    [{ state: "proposing", canJoin: false }, "시간 조율 중"],
+  ] as const) {
     const inactive = view(overrides);
+    assert.ok(inactive.includes(reason), reason);
+    assert.doesNotMatch(inactive, /자리 남음/);
     assert.match(inactive, /href="\/meetings\/example"/);
     assert.match(inactive, /data-inactive="true"/);
-    // 시간만 겹치지 않는 모임은 참여할 수 있으므로 '참여 불가'로 읽지 않는다.
-    assert.match(
-      inactive,
-      "canJoin" in overrides ? /참여 불가/ : /내 가능 시간과 겹치지 않음/,
-    );
-    if (!("canJoin" in overrides)) assert.doesNotMatch(inactive, /참여 불가/);
+    assert.match(inactive, /상세 보기 · 참여 불가/);
     assert.doesNotMatch(inactive, /aria-disabled|disabled=/);
   }
   const managed = view(
@@ -480,12 +503,59 @@ test("참여 불가 모임도 상세를 열 수 있고 관리 카드는 관리 �
     },
     true,
   );
-  assert.match(managed, /2026-10-19/);
+  assert.match(managed, /10월 19일 월요일 1교시/);
   assert.match(managed, /href="\/meetings\/manage\/example"/);
   assert.match(managed, /함께 공부하기 모임 관리/);
+  // 참여한 모임에는 참여 불가 표시를 하지 않는다.
+  const waiting = view({ canJoin: false, memberCount: 1 }, true);
+  assert.match(waiting, /참여자 모집 중/);
+  assert.doesNotMatch(waiting, /data-inactive|참여 불가/);
 });
 
-test("주관 모임 카드는 역할별 목적지로 연결하고 제출 현황을 노출하지 않는다", () => {
+test("모임 찾기는 가능 시간을 등록한 뒤에만 겹침 여부로 묶는다", () => {
+  const overlap = { ...listed, id: "overlap" },
+    miss = { ...listed, id: "miss", overlapsMyAvailability: false };
+  const ids = (registered: boolean, meetings: MeetingSummary[]) =>
+    groupByOverlap(meetings, registered).map((group) => [
+      group.title,
+      group.meetings.map((m) => m.id),
+    ]);
+  assert.deepEqual(ids(true, [miss, overlap]), [
+    ["내 시간과 겹쳐요", ["overlap"]],
+    ["시간이 겹치지 않아요", ["miss"]],
+  ]);
+  assert.deepEqual(ids(true, [miss]), [["시간이 겹치지 않아요", ["miss"]]]);
+  assert.deepEqual(ids(false, [miss]), [["열린 모임", ["miss"]]]);
+});
+
+test("모임 관리는 확정·조율 중·미정 순서로 빠짐없이 묶는다", () => {
+  const groups = groupByState([
+    { ...listed, id: "undecided" },
+    { ...listed, id: "proposing", state: "proposing" },
+    {
+      ...listed,
+      id: "confirmed",
+      state: "confirmed",
+      confirmation: { date: "2026-10-19", slot: 101, source: "intersection" },
+    },
+  ]);
+  assert.deepEqual(
+    groups.map((group) => group.meetings.map((m) => m.id)),
+    [["confirmed"], ["proposing"], ["undecided"]],
+  );
+});
+
+test("가능 시간 요약은 같은 교시의 요일을 묶고 복잡하면 요일만 적는다", () => {
+  assert.equal(
+    summarizeSlots([502, 101, 102, 301, 302, 501]),
+    "월·수·금 1–2교시",
+  );
+  assert.equal(summarizeSlots([101, 103, 201]), "월 1, 3교시 / 화 1교시");
+  assert.equal(summarizeSlots([101, 202, 303]), "월·화·수요일");
+  assert.equal(summarizeSlots([]), "가능한 교시 없음");
+});
+
+test("주관 모임은 역할별 목적지로 연결하고 다른 사람의 제출 현황을 노출하지 않는다", () => {
   const meeting = {
     id: "hosted",
     title: "주관 모임 예시",
@@ -498,33 +568,63 @@ test("주관 모임 카드는 역할별 목적지로 연결하고 제출 현황�
     submittedCount: 2,
     isMember: true,
   };
-  const render = (props: Partial<ComponentProps<typeof HostedMeetingCard>>) =>
+  const row = (props: Partial<HostedMeetingSummary> = {}, compact = false) =>
     renderToStaticMarkup(
-      createElement(HostedMeetingCard, { meeting, ...props }),
+      createElement(HostedMeetingRow, {
+        meeting: { ...meeting, ...props },
+        compact,
+      }),
     );
-  const student = render({});
-  assert.match(student, /대학 주관/);
+  const student = row();
   assert.match(student, /활동 일정 미정/);
-  assert.match(student, /aria-label="정원 4명 중 3명 참여"/);
   assert.match(student, /href="\/meetings\/institution\/hosted"/);
-  assert.doesNotMatch(student, /서류 2\/3|미제출 1명|공지 대상 선택/);
-  const staff = render({ institution: true });
-  assert.match(staff, /href="\/institutions\/meetings\/hosted"/);
-  assert.doesNotMatch(
-    staff,
-    /서류 2\/3|미제출 1명|공지 대상 선택|type="checkbox"/,
+  // 제출할 서류가 없으면 본인 제출 상태도 표시하지 않는다.
+  assert.doesNotMatch(student, /서류/);
+  assert.match(row({ place: "공개 장소" }, true), /<br\/>공개 장소/);
+  assert.match(
+    row(
+      {
+        place: "공개 장소",
+        documentRequirements: { activity: true, expenses: false },
+      },
+      true,
+    ),
+    /공개 장소.*서류 제출 전/,
+  );
+  const empty = renderToStaticMarkup(
+    createElement(SubmissionSummary, {
+      meeting: { ...meeting, memberCount: 0, submittedCount: 0 },
+    }),
+  );
+  assert.match(empty, /참여자 없음/);
+  assert.doesNotMatch(empty, /0\/0명/);
+  const documentRequirements = { activity: true, expenses: false };
+  assert.match(
+    row({ documentRequirements, documentsSubmitted: false }),
+    /서류 제출 전/,
   );
   assert.match(
-    render({
-      institution: true,
-      meeting: {
-        ...meeting,
-        date: "2026-10-19",
-        slot: 101,
-        place: "공개 장소",
-      },
-    }),
-    /2026-10-19/,
+    row({ documentRequirements, documentsSubmitted: true }),
+    /서류 제출 완료/,
+  );
+  const staff = (props: Partial<HostedMeetingSummary> = {}) =>
+    renderToStaticMarkup(
+      createElement(StaffMeetingRow, {
+        meeting: { ...meeting, stage: "waiting", ...props },
+      }),
+    );
+  assert.match(staff(), /href="\/institutions\/meetings\/hosted"/);
+  // 받는 서류가 없는 모임에는 제출 인원을 적지 않는다.
+  assert.doesNotMatch(staff(), /2\/3명|제출 완료/);
+  assert.match(staff({ documentRequirements }), /3명 중 2명 제출 완료/);
+  assert.match(staff({ documentRequirements }), /서류 대기/);
+  assert.doesNotMatch(
+    staff({ documentRequirements, submittedCount: 0, stage: "upcoming" }),
+    /제출 완료/,
+  );
+  assert.match(
+    staff({ date: "2026-10-19", slot: 101, place: "공개 장소" }),
+    /10\.19 월 1교시 · 공개 장소/,
   );
 });
 
@@ -768,6 +868,33 @@ test("팝업은 접근 가능한 제목·열기·닫기 버튼을 제공하고 �
   assert.match(html, />닫기<\/button>/);
   assert.match(html, /신고 내용/);
   assert.doesNotMatch(html, /<dialog[^>]* open/);
+});
+
+test("선택 정보 삭제 확인은 저장된 정보가 있고 동의를 철회할 때만 띄운다", () => {
+  const empty: Me = {
+    id: "me",
+    role: "student",
+    email: "student.demo@tukorea.ac.kr",
+    displayName: null,
+    department: null,
+    entryYear: null,
+    interests: [],
+    optionalProfileConsent: true,
+    creationRestricted: false,
+  };
+  const saved: Partial<Me>[] = [
+    { displayName: "모잇" },
+    { department: "컴퓨터공학부" },
+    { entryYear: 2024 },
+    { interests: ["웹"] },
+  ];
+  for (const values of saved) {
+    const me = { ...empty, ...values };
+    assert.equal(withdrawalConfirmation(me, true), null);
+    assert.ok(withdrawalConfirmation(me, false));
+  }
+  assert.equal(withdrawalConfirmation(empty, true), null);
+  assert.equal(withdrawalConfirmation(empty, false), null);
 });
 
 test("변경 폐기 확인 창은 제목·안내와 삭제·계속 변경 버튼을 제공한다", () => {
@@ -1231,4 +1358,12 @@ test("계정 화면을 떠나면 진행 중인 두 tRPC 요청을 모두 취소�
   } finally {
     globalThis.fetch = original;
   }
+});
+
+test("단계가 바뀐 직후의 연속 클릭만 무시하고 키보드 조작은 막지 않는다", () => {
+  assert.equal(isRepeatedClick(2, 120), true);
+  // 터치 화면에서는 연속으로 눌러도 클릭 횟수가 1로 전달될 수 있다.
+  assert.equal(isRepeatedClick(1, 120), true);
+  assert.equal(isRepeatedClick(1, 500), false);
+  assert.equal(isRepeatedClick(0, 120), false);
 });

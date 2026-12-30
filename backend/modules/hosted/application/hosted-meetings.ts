@@ -4,10 +4,19 @@ import type {
   DocumentsInput,
   DocumentsSubmission,
 } from "../../../../shared/activity-documents";
+import type {
+  HostedMeetingSummary,
+  HostedOverview,
+} from "../../../../shared/contracts";
 import {
   type HostedActivityType,
   hostedActivities,
 } from "../../../../shared/hosted-activities";
+import {
+  type HostedStage,
+  hostedStageKeys,
+  noticeMeetingLimit,
+} from "../../../../shared/hosted-stages";
 import { ApiError, requireThat } from "../../../kernel/errors";
 import { type Page, paginate } from "../../../kernel/pagination";
 import {
@@ -33,18 +42,33 @@ export async function projects(db: DB, actor: Actor, p: Page) {
   requireThat(actor.role === "institution", 403, "FORBIDDEN");
   const rows = (
     await db.hostedMeetings.listOwnedProjects([
-      actor.id,
       actor.school_id,
+      actor.role,
+      actor.id,
       p.after?.at ?? null,
       p.after?.id ?? null,
       p.limit + 1,
+      null,
     ])
   ).rows;
   return paginate(rows, p, ({ cursor_at, ...row }) => row);
 }
 export async function projectDetail(db: DB, actor: Actor, id: string) {
-  const p = await project(db, actor, id);
-  return { id: p.id, title: p.title, activityType: p.activity_type };
+  requireThat(actor.role === "institution", 403, "FORBIDDEN");
+  const row = (
+    await db.hostedMeetings.listOwnedProjects([
+      actor.school_id,
+      actor.role,
+      actor.id,
+      null,
+      null,
+      1,
+      id,
+    ])
+  ).rows[0];
+  requireThat(row, 404, "NOT_FOUND");
+  const { cursor_at, ...summary } = row;
+  return summary;
 }
 export async function createProject(
   db: DB,
@@ -192,47 +216,94 @@ export async function detail(db: DB, actor: Actor, id: string) {
       : {}),
   };
 }
-export async function list(db: DB, actor: Actor, p: Page, projectId?: string) {
+type ListRow = Awaited<
+  ReturnType<DB["hostedMeetings"]["listVisibleMeetings"]>
+>["rows"][number];
+function meetingSummary(
+  actor: Actor,
+  {
+    cursor_at,
+    submittedCount,
+    stage,
+    documentsSubmitted,
+    project_id,
+    project_title,
+    cursor_keys,
+    activity_type,
+    require_activity,
+    require_expenses,
+    ...meeting
+  }: ListRow,
+): HostedMeetingSummary {
+  return {
+    ...meeting,
+    documentRequirements: {
+      activity: require_activity,
+      expenses: require_expenses,
+    },
+    ...(project_id
+      ? {
+          projectId: project_id,
+          projectTitle: project_title,
+          activityType: activity_type,
+        }
+      : {}),
+    ...(actor.role === "institution"
+      ? { submittedCount, stage }
+      : { documentsSubmitted }),
+  };
+}
+export async function list(
+  db: DB,
+  actor: Actor,
+  p: Page,
+  { projectId, stage }: { projectId?: string; stage?: HostedStage } = {},
+) {
   if (projectId) await project(db, actor, projectId);
+  // 진행 단계에는 다른 참여자의 제출 여부가 드러나므로 담당자만 거를 수 있다.
+  if (stage) requireThat(actor.role === "institution", 403, "FORBIDDEN");
+  const staff = actor.role === "institution";
+  const query = staff
+    ? db.hostedMeetings.listStaffMeetings
+    : db.hostedMeetings.listVisibleMeetings;
   const rows = (
-    await db.hostedMeetings.listVisibleMeetings([
+    await query([
       actor.school_id,
       actor.role,
       actor.id,
-      p.after?.at ?? null,
+      (staff ? p.after?.keys : p.after?.at) ?? null,
       p.after?.id ?? null,
       p.limit + 1,
       projectId ?? null,
+      stage ?? null,
     ])
   ).rows;
-  return paginate(
-    rows,
-    p,
-    ({
-      cursor_at,
-      submittedCount,
-      project_id,
-      project_title,
-      activity_type,
-      require_activity,
-      require_expenses,
-      ...meeting
-    }) => ({
-      ...meeting,
-      documentRequirements: {
-        activity: require_activity,
-        expenses: require_expenses,
-      },
-      ...(project_id
-        ? {
-            projectId: project_id,
-            projectTitle: project_title,
-            activityType: activity_type,
-          }
-        : {}),
-      ...(actor.role === "institution" ? { submittedCount } : {}),
-    }),
-  );
+  return paginate(rows, p, (row) => meetingSummary(actor, row));
+}
+// 담당자 홈에 보여 줄 다가오는 활동 수
+const upcomingLimit = 3;
+export async function overview(db: DB, actor: Actor): Promise<HostedOverview> {
+  requireThat(actor.role === "institution", 403, "FORBIDDEN");
+  const {
+    rows: [row],
+  } = await db.hostedMeetings.overview([
+    actor.school_id,
+    actor.role,
+    actor.id,
+    noticeMeetingLimit,
+    upcomingLimit,
+  ]);
+  const meetings = (stage: HostedStage) =>
+    row.meetings
+      .filter((meeting) => meeting.stage === stage)
+      .map((meeting) => meetingSummary(actor, meeting));
+  return {
+    missingCount: row.missingCount,
+    stages: row.stages,
+    waiting: meetings("waiting"),
+    unscheduled: meetings("unscheduled"),
+    upcoming: meetings("upcoming"),
+  };
 }
 async function insertMeeting(
   db: DB,
@@ -301,6 +372,7 @@ export async function publishNotice(
   actor: Actor,
   input: {
     meetingIds: string[];
+    stage?: "waiting" | "unscheduled";
     title: string;
     body: string;
     documentRequirements?: DocumentRequirements;
@@ -308,9 +380,26 @@ export async function publishNotice(
   projectId?: string,
 ) {
   requireThat(actor.role === "institution", 403, "FORBIDDEN");
-  for (const id of input.meetingIds) {
-    const m = await get(db, actor, id);
-    if (projectId) requireThat(m.project_id === projectId, 404, "NOT_FOUND");
+  const targets = await db.hostedMeetings.lockNoticeTargets([
+    input.meetingIds,
+    actor.school_id,
+    actor.id,
+    projectId ?? null,
+  ]);
+  requireThat(
+    targets.rows.length === input.meetingIds.length,
+    404,
+    "NOT_FOUND",
+  );
+  if (input.stage) {
+    const current = (await overview(db, actor))[input.stage];
+    const selected = new Set(input.meetingIds);
+    requireThat(
+      current.length === selected.size &&
+        current.every((m) => selected.has(m.id)),
+      409,
+      "STATE_CONFLICT",
+    );
   }
   const { rows } = await db.hostedMeetings.createNotice([
     input.meetingIds,

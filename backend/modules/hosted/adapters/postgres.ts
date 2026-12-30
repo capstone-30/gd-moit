@@ -1,12 +1,27 @@
 import type { PoolClient } from "pg";
-import type { HostedMeetingSummary } from "../../../../shared/contracts";
+import type {
+  HostedMeetingSummary,
+  HostedProjectSummary,
+} from "../../../../shared/contracts";
 import type { HostedActivityType } from "../../../../shared/hosted-activities";
+import {
+  type HostedStage,
+  hostedStageKeys,
+} from "../../../../shared/hosted-stages";
 
 type HostedListRow = Omit<
   HostedMeetingSummary,
-  "projectId" | "projectTitle" | "activityType" | "documentRequirements"
+  | "projectId"
+  | "projectTitle"
+  | "activityType"
+  | "documentRequirements"
+  | "submittedCount"
+  | "stage"
 > & {
+  submittedCount: number;
+  stage: HostedStage;
   cursor_at: string;
+  cursor_keys?: string[];
   require_activity: boolean;
   require_expenses: boolean;
 } & (
@@ -18,6 +33,36 @@ type HostedListRow = Omit<
     | { project_id: null; project_title: null; activity_type: null }
   );
 
+// 요구된 서류를 모두 냈는지 판정한다. 요구가 없으면 제출한 것으로 세지 않는다.
+const complete = `(h.require_activity OR h.require_expenses)
+      AND (NOT h.require_activity OR d.activity_submitted) AND (NOT h.require_expenses OR d.expenses_submitted)`;
+const submittedCount = `count(d.user_id) FILTER (WHERE ${complete})`;
+const stage = `CASE WHEN h.activity_date IS NULL THEN 'unscheduled'
+      WHEN count(m.user_id)>0 AND ${submittedCount}=count(m.user_id) THEN 'done'
+      WHEN h.activity_date>=(now() AT TIME ZONE s.timezone)::date THEN 'upcoming'
+      WHEN count(m.user_id)>0 AND (h.require_activity OR h.require_expenses) THEN 'waiting'
+      ELSE 'done' END`;
+// 학교($1)·역할($2)·계정($3)으로 볼 수 있는 보관 중인 주관 모임. 목록과 담당자 집계가 같은 기준을 쓴다.
+const visibleMeetings = (
+  filter = "",
+) => `SELECT h.id,h.title,h.activity_date AS date,h.slot,p.name AS place,h.capacity,h.require_activity,h.require_expenses,
+    count(m.user_id)::integer AS "memberCount",coalesce(bool_or(m.user_id=$3),false) AS "isMember",
+    ${submittedCount}::integer AS "submittedCount",
+    coalesce(bool_or(d.user_id=$3 AND ${complete}),false) AS "documentsSubmitted",
+    ${stage} AS stage,h.project_id,hp.title AS project_title,hp.activity_type,
+    to_char(h.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at
+    FROM hosted_meetings h JOIN terms t ON t.id=h.term_id JOIN schools s ON s.id=t.school_id
+    LEFT JOIN places p ON p.id=h.place_id LEFT JOIN hosted_projects hp ON hp.id=h.project_id
+    LEFT JOIN hosted_members m ON m.meeting_id=h.id
+    LEFT JOIN activity_documents d ON d.meeting_id=m.meeting_id AND d.user_id=m.user_id
+    WHERE t.school_id=$1 AND h.expires_at>now() AND (($2='student' AND EXISTS(SELECT 1 FROM hosted_members WHERE meeting_id=h.id AND user_id=$3)) OR ($2='institution' AND h.host_id=$3))
+    AND (h.project_id IS NULL OR hp.expires_at>now()) ${filter}
+    GROUP BY h.id,p.name,hp.title,hp.activity_type,s.timezone`;
+
+// 날짜·교시·등록 시각 순서를 홈과 단계별 전체 목록에서 공유한다.
+const stageOrder = `concat(to_char(date,'YYYY-MM-DD'),lpad(slot::text,5,'0'),cursor_at) COLLATE "C"`;
+const staffOrder = `sort_schedule COLLATE "C",sort_project COLLATE hosted_name_order,title COLLATE hosted_name_order,id`;
+
 export function repositories(client: Pick<PoolClient, "query">) {
   return {
     hostedMeetings: {
@@ -28,14 +73,40 @@ export function repositories(client: Pick<PoolClient, "query">) {
           values,
         ),
       listOwnedProjects: (values: unknown[]) =>
-        client.query(
+        client.query<
+          Omit<HostedProjectSummary, "expiresAt"> & {
+            expiresAt: Date;
+            cursor_at: string;
+          }
+        >(
           `SELECT p.id,p.title,p.activity_type AS "activityType",p.expires_at AS "expiresAt",
-    (SELECT count(*)::integer FROM hosted_meetings h WHERE h.project_id=p.id AND h.expires_at>now()) AS "meetingCount",
+    count(h.id)::integer AS "meetingCount",coalesce(sum(h."memberCount"),0)::integer AS "memberCount",
+    coalesce(sum(h."memberCount"-h."submittedCount") FILTER (WHERE h.stage='waiting'),0)::integer AS "missingCount",
+    json_build_object(${hostedStageKeys.map((key) => `'${key}',count(h.id) FILTER (WHERE h.stage='${key}')`).join(",")}) AS stages,
     to_char(p.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at
     FROM hosted_projects p JOIN terms t ON t.id=p.term_id
-    WHERE p.host_id=$1 AND t.school_id=$2 AND p.expires_at>now()
-    AND ($3::timestamptz IS NULL OR (p.created_at,p.id)<($3::timestamptz,$4::uuid))
-    ORDER BY p.created_at DESC,p.id DESC LIMIT $5`,
+    LEFT JOIN (${visibleMeetings("AND ($7::uuid IS NULL OR h.project_id=$7)")}) h ON h.project_id=p.id
+    WHERE t.school_id=$1 AND p.host_id=$3 AND p.expires_at>now() AND ($7::uuid IS NULL OR p.id=$7)
+    AND ($4::timestamptz IS NULL OR (p.created_at,p.id)<($4::timestamptz,$5::uuid))
+    GROUP BY p.id ORDER BY p.created_at DESC,p.id DESC LIMIT $6`,
+          values,
+        ),
+      overview: (values: unknown[]) =>
+        client.query<{
+          missingCount: number;
+          stages: Record<HostedStage, number>;
+          meetings: HostedListRow[];
+        }>(
+          `WITH visible AS MATERIALIZED (${visibleMeetings()}),
+    ranked AS (
+      SELECT *, row_number() OVER (PARTITION BY stage ORDER BY ${stageOrder},title COLLATE hosted_name_order,id) AS rn
+      FROM visible
+      WHERE stage IN ('waiting','unscheduled','upcoming')
+    )
+    SELECT
+      coalesce((SELECT sum("memberCount"-"submittedCount")::integer FROM visible WHERE stage='waiting'),0) AS "missingCount",
+      json_build_object(${hostedStageKeys.map((key) => `'${key}',(SELECT count(*)::integer FROM visible WHERE stage='${key}')`).join(",")}) AS stages,
+      coalesce((SELECT json_agg(to_jsonb(r) - 'rn' ORDER BY r.stage,r.rn) FROM ranked r WHERE (r.stage IN ('waiting','unscheduled') AND r.rn<=$4) OR (r.stage='upcoming' AND r.rn<=$5)),'[]'::json) AS meetings`,
           values,
         ),
       createProject: (values: unknown[]) =>
@@ -75,19 +146,38 @@ export function repositories(client: Pick<PoolClient, "query">) {
         ),
       listVisibleMeetings: (values: unknown[]) =>
         client.query<HostedListRow>(
-          `SELECT h.id,h.title,h.activity_date AS date,h.slot,p.name AS place,h.capacity,h.require_activity,h.require_expenses,
-    count(m.user_id)::integer AS "memberCount",coalesce(bool_or(m.user_id=$3),false) AS "isMember",
-    count(d.user_id) FILTER (WHERE (h.require_activity OR h.require_expenses)
-      AND (NOT h.require_activity OR d.activity_submitted) AND (NOT h.require_expenses OR d.expenses_submitted))::integer AS "submittedCount",
-    h.project_id,hp.title AS project_title,hp.activity_type,
-    to_char(h.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at
-    FROM hosted_meetings h JOIN terms t ON t.id=h.term_id LEFT JOIN places p ON p.id=h.place_id LEFT JOIN hosted_projects hp ON hp.id=h.project_id
-    LEFT JOIN hosted_members m ON m.meeting_id=h.id
-    LEFT JOIN activity_documents d ON d.meeting_id=m.meeting_id AND d.user_id=m.user_id
-    WHERE t.school_id=$1 AND h.expires_at>now() AND (($2='student' AND EXISTS(SELECT 1 FROM hosted_members WHERE meeting_id=h.id AND user_id=$3)) OR ($2='institution' AND h.host_id=$3))
-    AND (h.project_id IS NULL OR hp.expires_at>now()) AND ($7::uuid IS NULL OR h.project_id=$7)
-    AND ($4::timestamptz IS NULL OR (h.created_at,h.id)<($4::timestamptz,$5::uuid))
-    GROUP BY h.id,p.name,hp.title,hp.activity_type ORDER BY h.created_at DESC,h.id DESC LIMIT $6`,
+          `${visibleMeetings(`AND ($7::uuid IS NULL OR h.project_id=$7)
+    AND ($4::timestamptz IS NULL OR (h.created_at,h.id)<($4::timestamptz,$5::uuid))`)}
+    HAVING ($8::text IS NULL OR ${stage}=$8) ORDER BY h.created_at DESC,h.id DESC LIMIT $6`,
+          values,
+        ),
+      listStaffMeetings: (values: unknown[]) =>
+        client.query<HostedListRow>(
+          `WITH visible AS (${visibleMeetings("AND ($7::uuid IS NULL OR h.project_id=$7)")}),
+    ordered AS (
+      SELECT visible.*,
+        CASE WHEN $8::text IS NULL THEN '' ELSE ${stageOrder} END AS sort_schedule,
+        CASE WHEN $8::text IS NULL THEN coalesce(project_title,'') ELSE '' END AS sort_project
+      FROM visible WHERE $8::text IS NULL OR stage=$8
+    )
+    SELECT id,title,date,slot,place,capacity,require_activity,require_expenses,
+      "memberCount","isMember","submittedCount","documentsSubmitted",stage,
+      project_id,project_title,activity_type,cursor_at,
+      ARRAY[sort_schedule,sort_project,title] AS cursor_keys
+    FROM ordered
+    WHERE ($4::text[] IS NULL OR
+      (${staffOrder}) > ($4[1] COLLATE "C",$4[2] COLLATE hosted_name_order,$4[3] COLLATE hosted_name_order,$5::uuid))
+    ORDER BY ${staffOrder} LIMIT $6`,
+          values,
+        ),
+      lockNoticeTargets: (values: unknown[]) =>
+        client.query<{ id: string }>(
+          `SELECT h.id FROM hosted_meetings h JOIN terms t ON t.id=h.term_id
+    LEFT JOIN hosted_projects hp ON hp.id=h.project_id
+    WHERE h.id=ANY($1::uuid[]) AND t.school_id=$2 AND h.host_id=$3
+      AND ($4::uuid IS NULL OR h.project_id=$4)
+      AND h.expires_at>now() AND (h.project_id IS NULL OR hp.expires_at>now())
+    ORDER BY h.id FOR NO KEY UPDATE OF h`,
           values,
         ),
       findAssignableStudents: (values: unknown[]) =>

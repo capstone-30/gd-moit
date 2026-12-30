@@ -1,129 +1,117 @@
 "use client";
+import { type ReactNode, useEffect, useState } from "react";
+import type { MeetingSummary } from "../../../shared/contracts";
 import AppLink from "./app-link";
 import { Heading, LoadFeedback, PageButtons } from "./client";
 import { useHostedMeetings, useMeetings } from "./data";
-import { HostedMeetingCard } from "./hosted-meetings";
-import { MeetingCard } from "./meeting-card";
+import { HostedMeetingRow, ListPanel, MeetingRow } from "./list-rows";
+
+const views = { ordinary: "자율 모임", hosted: "대학 주관" } as const;
+type View = keyof typeof views;
+
+export function groupByState(meetings: MeetingSummary[]) {
+  const confirmed = meetings.filter((m) => m.confirmation),
+    proposing = meetings.filter(
+      (m) => !m.confirmation && m.state === "proposing",
+    );
+  return [
+    { title: "만날 시간이 정해졌어요", meetings: confirmed },
+    { title: "시간을 맞추고 있어요", meetings: proposing },
+    {
+      title: "시간을 정할 모임이에요",
+      meetings: meetings.filter(
+        (m) => !confirmed.includes(m) && !proposing.includes(m),
+      ),
+    },
+  ].filter((group) => group.meetings.length);
+}
+
+function ManagedList({
+  label,
+  state,
+  empty,
+  children,
+}: {
+  label: string;
+  state: ReturnType<typeof useMeetings> | ReturnType<typeof useHostedMeetings>;
+  empty: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      className="list-groups"
+      aria-label={label}
+      aria-busy={state.loading}
+    >
+      <LoadFeedback state={state} />
+      {state.data &&
+        (state.data.data.length ? (
+          children
+        ) : state.pages.length === 1 ? (
+          <div className="empty-state">{empty}</div>
+        ) : null)}
+      {(state.pages.length > 1 || state.data?.nextCursor) && (
+        <nav className="form-actions pagination" aria-label={`${label} 페이지`}>
+          <PageButtons
+            pages={state.pages}
+            setPages={state.setPages}
+            nextCursor={state.data?.nextCursor}
+          />
+        </nav>
+      )}
+    </section>
+  );
+}
 
 export default function ManagedMeetings() {
   const meetings = useMeetings({ membership: "joined" });
   const hosted = useHostedMeetings({});
-  const showEmpty =
-    meetings.data?.data.length === 0 &&
-    hosted.data?.data.length === 0 &&
-    !meetings.loading &&
-    !hosted.loading &&
-    !meetings.error &&
-    !hosted.error;
+  const [view, setView] = useState<View>("ordinary");
+  // 주관 모임 상세나 홈에서 #hosted로 들어오면 대학 주관 모임을 바로 보여 준다.
+  useEffect(() => {
+    function fromHash() {
+      setView(window.location.hash === "#hosted" ? "hosted" : "ordinary");
+    }
+    fromHash();
+    window.addEventListener("hashchange", fromHash);
+    return () => window.removeEventListener("hashchange", fromHash);
+  }, []);
+  function show(next: View) {
+    window.history.replaceState(
+      window.history.state,
+      "",
+      window.location.pathname +
+        window.location.search +
+        (next === "hosted" ? "#hosted" : ""),
+    );
+    setView(next);
+  }
   return (
-    <>
-      <Heading
-        title="모임 관리"
-        description="내가 열거나 참여 중인 모임과 배정된 대학 주관 모임을 함께 관리해요."
-      />
-      <section
-        className="discovery managed-discovery"
-        aria-label="참여 중인 모임 관리"
-      >
-        <div className="discovery-results">
-          {!showEmpty && (
+    <div className="list-page">
+      <Heading title="내 모임" />
+      <fieldset className="segments">
+        <legend className="sr-only">모임 구분</legend>
+        {(Object.keys(views) as View[]).map((value) => (
+          <label key={value}>
+            <input
+              type="radio"
+              name="view"
+              value={value}
+              checked={view === value}
+              onChange={() => show(value)}
+            />
+            <span>{views[value]}</span>
+          </label>
+        ))}
+      </fieldset>
+      {view === "ordinary" ? (
+        <ManagedList
+          label="자율 모임"
+          state={meetings}
+          empty={
             <>
-              <section
-                aria-labelledby="managed-ordinary-title"
-                aria-busy={meetings.loading}
-              >
-                <div className="section-heading results-heading">
-                  <h2 id="managed-ordinary-title">자율 모임</h2>
-                  {meetings.data && meetings.data.data.length > 0 && (
-                    <p className="help" role="status">
-                      현재 페이지 {meetings.data.data.length}개
-                      {meetings.data.nextCursor ? " · 다음 페이지 있음" : ""}
-                    </p>
-                  )}
-                </div>
-                <LoadFeedback state={meetings} />
-                {meetings.data && meetings.data.data.length > 0 && (
-                  <ul className="meetings">
-                    {meetings.data.data.map((m) => (
-                      <MeetingCard key={m.id} meeting={m} managed />
-                    ))}
-                  </ul>
-                )}
-                {!meetings.loading &&
-                  !meetings.error &&
-                  meetings.data?.data.length === 0 && (
-                    <p className="muted">
-                      참여 중인 자율 모임이 없어요.{" "}
-                      <AppLink className="text-link" href="/meetings">
-                        모임 찾기
-                      </AppLink>
-                    </p>
-                  )}
-                {(meetings.pages.length > 1 || meetings.data?.nextCursor) && (
-                  <nav
-                    className="form-actions pagination"
-                    aria-label="자율 모임 페이지"
-                  >
-                    <PageButtons
-                      {...meetings}
-                      nextCursor={meetings.data?.nextCursor}
-                    />
-                  </nav>
-                )}
-              </section>
-              <section
-                aria-labelledby="managed-hosted-title"
-                aria-busy={hosted.loading}
-              >
-                <div className="section-heading results-heading">
-                  <h2 id="managed-hosted-title">대학 주관 모임</h2>
-                  {hosted.data && hosted.data.data.length > 0 && (
-                    <p className="help" role="status">
-                      현재 페이지 {hosted.data.data.length}개
-                      {hosted.data.nextCursor ? " · 다음 페이지 있음" : ""}
-                    </p>
-                  )}
-                </div>
-                <LoadFeedback state={hosted} />
-                {hosted.data && hosted.data.data.length > 0 && (
-                  <ul className="meetings">
-                    {hosted.data.data.map((m) => (
-                      <HostedMeetingCard key={m.id} meeting={m} />
-                    ))}
-                  </ul>
-                )}
-                {!hosted.loading &&
-                  !hosted.error &&
-                  hosted.data?.data.length === 0 && (
-                    <p className="muted">
-                      배정된 모임이 없어요. 대학 담당자가 배정하면 여기에
-                      표시돼요.
-                    </p>
-                  )}
-                {(hosted.pages.length > 1 || hosted.data?.nextCursor) && (
-                  <nav
-                    className="form-actions pagination"
-                    aria-label="대학 주관 모임 페이지"
-                  >
-                    <PageButtons
-                      {...hosted}
-                      nextCursor={hosted.data?.nextCursor}
-                    />
-                  </nav>
-                )}
-              </section>
-            </>
-          )}
-          {showEmpty && (
-            <div className="empty-state">
-              <span className="empty-mark" aria-hidden="true">
-                ＋
-              </span>
-              <h3>참여 중인 모임이 없어요</h3>
-              <p>
-                열린 모임에 참여하거나 직접 모임을 열어보세요. 대학 주관 모임은
-                담당자가 배정하면 표시됩니다.
-              </p>
+              <h2>참여 중인 모임이 없어요</h2>
+              <p>열린 모임에 참여하거나 직접 모임을 열어보세요.</p>
               <div className="form-actions">
                 <AppLink className="button primary" href="/meetings">
                   모임 찾기
@@ -132,10 +120,35 @@ export default function ManagedMeetings() {
                   모임 열기
                 </AppLink>
               </div>
-            </div>
-          )}
-        </div>
-      </section>
-    </>
+            </>
+          }
+        >
+          {groupByState(meetings.data?.data ?? []).map((group) => (
+            <ListPanel key={group.title} title={group.title}>
+              {group.meetings.map((m) => (
+                <MeetingRow key={m.id} meeting={m} managed />
+              ))}
+            </ListPanel>
+          ))}
+        </ManagedList>
+      ) : (
+        <ManagedList
+          label="대학 주관 모임"
+          state={hosted}
+          empty={
+            <>
+              <h2>배정된 모임이 없어요</h2>
+              <p>대학 담당자가 모임을 배정하면 여기에 표시돼요.</p>
+            </>
+          }
+        >
+          <ListPanel title="배정된 모임">
+            {hosted.data?.data.map((m) => (
+              <HostedMeetingRow key={m.id} meeting={m} />
+            ))}
+          </ListPanel>
+        </ManagedList>
+      )}
+    </div>
   );
 }

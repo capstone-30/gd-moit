@@ -1,59 +1,39 @@
 "use client";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import {
-  type DocumentRequirements,
-  type DocumentsInput,
-  documentsComplete,
+import type {
+  DocumentRequirements,
+  DocumentsInput,
 } from "../../../shared/activity-documents";
 import type {
   Config,
   HostedMeetingSummary,
   Me,
 } from "../../../shared/contracts";
-import {
-  type HostedActivityType,
-  hostedActivities,
-} from "../../../shared/hosted-activities";
+import type { HostedActivityType } from "../../../shared/hosted-activities";
 import { slotLabel } from "../../../shared/slots";
-import AppLink from "./app-link";
 import { dateRange, formatTimestamp, schoolDate } from "./calendar";
 import { Heading, LoadFeedback, PageBackLink, PageButtons } from "./client";
 import {
   loadAccountContext,
-  useConfiguration,
-  useHostedMeetings,
   useHostedNotices,
   useProjectNotices,
-  useProjects,
   useQueryState,
 } from "./data";
 import { DateSlotFields } from "./date-slot-fields";
 import { Form } from "./form";
-import {
-  HostedActivityCards,
-  HostedActivityCover,
-  HostedActivityPoster,
-} from "./hosted-activity-cards";
-import { MeetingCardFrame } from "./meeting-card";
+import { HostedActivityPoster } from "./hosted-activity-poster";
 import Popup, { PopupDialog, useFormDialog } from "./popup";
-import { RequestError, requestError, rpc, useTRPC } from "./trpc";
+import { RequestError, requestError, rpc } from "./trpc";
 
 type MeetingRef = { meetingId: string };
 
-type Documents = DocumentsInput & {
+export type Documents = DocumentsInput & {
   activitySubmitted: boolean;
   expensesSubmitted: boolean;
   submittedAt: string;
   updatedAt: string;
   etag: string;
-};
-type HostedProject = {
-  activityType: HostedActivityType;
-  id: string;
-  title: string;
-  meetingCount: number;
-  expiresAt: string;
 };
 type HostedMeeting = HostedMeetingSummary & {
   documentRequirements: DocumentRequirements;
@@ -65,261 +45,10 @@ type HostedMeeting = HostedMeetingSummary & {
   expiresAt: string;
   myDocuments: Documents | null;
 };
-type InstitutionHostedMeeting = HostedMeeting & {
-  members: { userId: string; memberNo: number; documents: Documents | null }[];
-};
-
-const base = (institution: boolean) =>
-  institution ? "/institutions/meetings" : "/meetings/institution";
-// 기관 모임은 소속 프로젝트 화면으로 돌아간다. 프로젝트가 없는 기존 모임은 프로젝트 목록으로 돌아간다.
-const projectPath = (projectId: string) =>
-  `/institutions/meetings/projects/${encodeURIComponent(projectId)}`;
 const scheduleLabel = (m: HostedMeetingSummary) =>
   m.date && m.slot ? `${m.date} · ${slotLabel(m.slot)}` : "활동 일정 미정";
 
-export function HostedProjectMeetings({ projectId }: { projectId?: string }) {
-  const trpc = useTRPC();
-  const queryClient = useQueryClient();
-  const projectState = useQueryState(
-    useQuery({
-      queryKey: ["hostedProject", projectId],
-      queryFn: async ({ signal }) => {
-        if (!projectId) return null;
-        const [project, config] = await Promise.all([
-          rpc.projects.detail.query({ projectId }, { signal }),
-          rpc.configuration.query(undefined, { signal }),
-        ]);
-        return { data: project, timezone: config.school?.timezone ?? "UTC" };
-      },
-    }),
-  );
-  const project = projectState.data?.data,
-    timezone = projectState.data?.timezone ?? "UTC";
-  const state = useHostedMeetings({ projectId });
-  const { pages, setPages, reset: resetPages, data: current } = state;
-  const [editor, setEditor] = useState<"meetings" | "notice" | null>(null);
-  const adding = editor === "meetings",
-    composing = editor === "notice";
-  const form = useFormDialog(
-    () => setEditor(null),
-    "저장하지 않은 입력을 버리고 닫을까요?",
-  );
-  const [message, setMessage] = useState("");
-  function created(count: number) {
-    setEditor(null);
-    setMessage(`${count}개 모임을 등록했습니다.`);
-    resetPages();
-    state.reload();
-  }
-  return (
-    <div className="hosted-manager">
-      <PageBackLink href={base(true)}>프로젝트 관리로 돌아가기</PageBackLink>
-      <Heading
-        title={project?.title ?? (projectId ? "프로젝트 모임" : "전체 모임")}
-        description="모임을 구성하고, 공지와 제출 서류를 관리하세요."
-      >
-        {project && (
-          <div className="management-actions">
-            <ProjectTitleEditor
-              project={project}
-              reload={projectState.reload}
-            />
-            <DeleteHostedProject project={project} />
-          </div>
-        )}
-      </Heading>
-      {projectId && <LoadFeedback state={projectState} />}
-      <div>
-        <section
-          className="project-content"
-          aria-label="프로젝트 모임 관리"
-          aria-busy={state.loading}
-        >
-          {projectId && (
-            <ProjectNotices
-              timezone={timezone}
-              projectId={projectId}
-              onChanged={state.reload}
-              onCreate={() => setEditor("notice")}
-            />
-          )}
-          {message && (
-            <p className="feedback success-message" role="status">
-              {message}
-            </p>
-          )}
-          {adding && project && (
-            <PopupDialog title="모임 일괄 등록" open onClose={form.close}>
-              <CreateHostedMeetings
-                projectId={project.id}
-                done={created}
-                {...form}
-              />
-              {form.confirmation}
-            </PopupDialog>
-          )}
-          <div className="project-toolbar project-meetings-toolbar">
-            <h2>
-              소속 모임
-              {current && (
-                <span className="help">
-                  {" "}
-                  · 이 페이지 {current.data.length}개
-                </span>
-              )}
-            </h2>
-            <div className="project-toolbar-actions">
-              <button
-                type="button"
-                className="text-button"
-                disabled={state.loading || form.busy}
-                onClick={state.reload}
-              >
-                새로고침
-              </button>
-              {project && (
-                <button
-                  type="button"
-                  className={`button${current?.data.length === 0 ? "" : " primary"}`}
-                  disabled={form.busy || composing}
-                  aria-haspopup="dialog"
-                  onClick={() => setEditor("meetings")}
-                >
-                  모임 등록
-                </button>
-              )}
-            </div>
-          </div>
-          <LoadFeedback state={state} hasData={Boolean(current)} />
-          {current && (
-            <>
-              {current.data.length === 0 ? (
-                <div className="project-empty">
-                  <h3>
-                    {project
-                      ? "아직 등록한 모임이 없습니다"
-                      : "등록된 모임이 없습니다"}
-                  </h3>
-                  <p>
-                    {project
-                      ? "모임 이름과 학생 구성을 입력해 첫 모임을 등록하세요."
-                      : "프로젝트 생성 메뉴에서 프로젝트를 만든 뒤 모임을 등록하세요."}
-                  </p>
-                  {project ? (
-                    <button
-                      type="button"
-                      className="button primary"
-                      disabled={form.busy || composing}
-                      aria-haspopup="dialog"
-                      onClick={() => setEditor("meetings")}
-                    >
-                      첫 모임 등록
-                    </button>
-                  ) : (
-                    !projectId && (
-                      <AppLink
-                        className="button primary"
-                        href="/institutions/projects/new"
-                      >
-                        프로젝트 생성
-                      </AppLink>
-                    )
-                  )}
-                </div>
-              ) : (
-                <ul className="meetings">
-                  {current.data.map((m) => (
-                    <HostedMeetingCard key={m.id} meeting={m} institution />
-                  ))}
-                </ul>
-              )}
-              <div className="form-actions pagination">
-                <PageButtons
-                  pages={pages}
-                  setPages={setPages}
-                  nextCursor={current.nextCursor}
-                />
-              </div>
-            </>
-          )}
-          {composing && (
-            <PopupDialog title="전체 모임에 공지" open onClose={form.close}>
-              <NoticeForm
-                projectId={projectId}
-                selected={{}}
-                {...form}
-                clear={() => {
-                  setEditor(null);
-                  setMessage("전체 모임에 공지를 게시했습니다.");
-                  state.reload();
-                  void queryClient.invalidateQueries({
-                    queryKey: trpc.projects.notices.queryKey({ projectId }),
-                  });
-                }}
-              />
-              {form.confirmation}
-            </PopupDialog>
-          )}
-        </section>
-      </div>
-    </div>
-  );
-}
-
-export function CreateHostedProject() {
-  const [activityType, setActivityType] =
-    useState<HostedActivityType>("general");
-  const config = useConfiguration();
-  return (
-    <div className="hosted-manager project-create">
-      <Heading
-        title="프로젝트 생성"
-        description="활동 템플릿을 선택하고 새 프로젝트를 만드세요."
-      />
-      <LoadFeedback state={config} />
-      {config.data &&
-        (!config.data.term ? (
-          <div className="empty-state">
-            <h2>프로젝트 생성 준비 중입니다</h2>
-            <p>학교 학기가 설정된 뒤 프로젝트를 만들 수 있습니다.</p>
-            <AppLink className="button primary" href="/institutions/meetings">
-              프로젝트 관리로 돌아가기
-            </AppLink>
-          </div>
-        ) : (
-          <Form
-            dirtyGuard
-            label="프로젝트 생성"
-            submitContent={
-              <label className="project-name-field">
-                프로젝트명
-                <input
-                  name="title"
-                  required
-                  maxLength={100}
-                  placeholder="예: 2학기 멘토링"
-                />
-              </label>
-            }
-            submit={async (f) => {
-              await rpc.projects.create.mutate({
-                activityType,
-                title: String(f.get("title")),
-              });
-              return "/institutions/meetings";
-            }}
-          >
-            <HostedActivityCards
-              selected={activityType}
-              onSelect={setActivityType}
-            />
-          </Form>
-        ))}
-    </div>
-  );
-}
-
-function ManagementIcon({
+export function ManagementIcon({
   action,
   label,
 }: {
@@ -353,145 +82,6 @@ function ManagementIcon({
   );
 }
 
-function DeleteHostedProject({
-  project,
-}: {
-  project: Pick<HostedProject, "id" | "title" | "activityType">;
-}) {
-  return (
-    <Popup
-      title="프로젝트 삭제"
-      trigger={<ManagementIcon action="delete" label="프로젝트 삭제" />}
-      triggerClassName="button danger management-button"
-    >
-      <Form
-        danger
-        label="프로젝트 삭제"
-        submit={async () => {
-          await rpc.projects.delete.mutate({ projectId: project.id });
-          return "/institutions/meetings";
-        }}
-      >
-        <p>
-          ‘{project.title}’ 프로젝트와 소속 모임·참여·공지·제출 자료를 모두
-          삭제합니다.
-        </p>
-        <label className="check-line">
-          <input type="checkbox" name="confirm" required />
-          삭제 후 되돌릴 수 없음을 확인했습니다.
-        </label>
-      </Form>
-    </Popup>
-  );
-}
-
-export function ProjectTitleEditor({
-  project,
-  reload,
-}: {
-  project: Pick<HostedProject, "id" | "title" | "activityType">;
-  reload: () => void;
-}) {
-  return (
-    <Popup
-      title="프로젝트 제목 수정"
-      className="project-title-action"
-      trigger={<ManagementIcon action="edit" label="프로젝트 제목 수정" />}
-      triggerClassName="button management-button"
-    >
-      <Form
-        label="제목 저장"
-        successMessage="프로젝트 제목을 수정했습니다."
-        onConflict={reload}
-        submit={async (f) => {
-          await rpc.projects.rename.mutate({
-            projectId: project.id,
-            title: String(f.get("title")),
-            previousTitle: project.title,
-          });
-          reload();
-        }}
-      >
-        <label>
-          프로젝트 제목
-          <input
-            name="title"
-            defaultValue={project.title}
-            maxLength={100}
-            required
-          />
-        </label>
-      </Form>
-    </Popup>
-  );
-}
-
-export function HostedProjectCard({ project: p }: { project: HostedProject }) {
-  return (
-    <li className="project-card">
-      <HostedActivityCover type={p.activityType ?? "general"} />
-      <div className="project-card-copy">
-        <span className="badge">
-          {hostedActivities[p.activityType ?? "general"].label}
-        </span>
-        <h2>
-          <AppLink
-            className="meeting-card-link"
-            href={`/institutions/meetings/projects/${p.id}`}
-          >
-            {p.title}
-          </AppLink>
-        </h2>
-        <p className="help project-card-footer">소속 모임 {p.meetingCount}개</p>
-      </div>
-    </li>
-  );
-}
-
-export function HostedProjectManager() {
-  const state = useProjects();
-  return (
-    <div className="hosted-manager">
-      <Heading
-        title="프로젝트 관리"
-        description="프로젝트를 선택해 소속 모임과 공지·서류를 관리하세요."
-      />
-      <LoadFeedback state={state} />
-      {state.data && (
-        <>
-          {state.data.data.length ? (
-            <ul className="meetings project-cards">
-              {state.data.data.map((p) => (
-                <HostedProjectCard key={p.id} project={p} />
-              ))}
-            </ul>
-          ) : (
-            <div className="empty-state">
-              <span className="empty-mark" aria-hidden="true">
-                ＋
-              </span>
-              <h2>등록된 프로젝트가 없습니다</h2>
-              <p>활동 템플릿이나 빈 템플릿으로 첫 프로젝트를 만들어보세요.</p>
-              <AppLink
-                className="button primary"
-                href="/institutions/projects/new"
-              >
-                프로젝트 생성
-              </AppLink>
-            </div>
-          )}
-          <div className="form-actions pagination">
-            <PageButtons {...state} nextCursor={state.data.nextCursor} />
-          </div>
-        </>
-      )}
-      <AppLink className="text-link" href="/institutions/meetings/all">
-        전체 모임 · 프로젝트 미지정 모임 포함
-      </AppLink>
-    </div>
-  );
-}
-
 export function DocumentRequirementsSummary({
   requirements,
 }: {
@@ -504,162 +94,6 @@ export function DocumentRequirementsSummary({
   return <p className="help">제출 요구: {labels.join(" · ") || "없음"}</p>;
 }
 
-export function HostedMeetingCard({
-  meeting: m,
-  institution = false,
-}: {
-  meeting: HostedMeetingSummary;
-  institution?: boolean;
-}) {
-  const href = `${base(institution)}/${m.id}`;
-  return (
-    <MeetingCardFrame
-      title={m.title}
-      href={href}
-      badge="대학 주관"
-      capacity={m.capacity}
-      memberCount={m.memberCount}
-      place={m.place ?? "학생이 일정·장소 설정"}
-      schedule={scheduleLabel(m)}
-    >
-      {m.activityType && m.activityType !== "general" && (
-        <p className="help">
-          활동 유형: {hostedActivities[m.activityType].label}
-        </p>
-      )}
-      {m.documentRequirements && (
-        <DocumentRequirementsSummary requirements={m.documentRequirements} />
-      )}
-      {m.projectTitle ? (
-        <p className="help">프로젝트: {m.projectTitle}</p>
-      ) : (
-        institution && <p className="help">프로젝트 미지정</p>
-      )}
-    </MeetingCardFrame>
-  );
-}
-
-function CreateHostedMeetings({
-  projectId,
-  done,
-  onBusy,
-  dirty,
-  onDirtyChange,
-}: {
-  projectId: string;
-  done: (count: number) => void;
-  onBusy: (busy: boolean) => void;
-  dirty: boolean;
-  onDirtyChange: (dirty: boolean) => void;
-}) {
-  const [rows, setRows] = useState([0]);
-  const [invalidRow, setInvalidRow] = useState<number>();
-  return (
-    <Form
-      dirtyGuard
-      dirty={dirty}
-      onDirtyChange={onDirtyChange}
-      onBusy={onBusy}
-      label={`${rows.length}개 모임 한 번에 등록`}
-      submit={async (f) => {
-        const meetings = rows.map((id) => ({
-          title: String(f.get(`title-${id}`)),
-          studentEmails: String(f.get(`students-${id}`))
-            .split(/[\s,;]+/)
-            .filter(Boolean),
-        }));
-        setInvalidRow(undefined);
-        try {
-          await rpc.projects.createMeetings.mutate({ projectId, meetings });
-          done(meetings.length);
-        } catch (cause) {
-          const error = requestError(cause);
-          if (error instanceof RequestError && error.row) {
-            setInvalidRow(rows[error.row - 1]);
-            throw new RequestError(
-              `모임 ${error.row}의 이름과 학생 이메일을 확인해주세요. 이름은 100자 이내, 이메일은 중복 없이 같은 학교에 가입한 학생 2~4명이어야 합니다. 전체 입력은 유지됩니다.`,
-              error.status,
-              error.code,
-            );
-          }
-          throw error;
-        }
-      }}
-    >
-      <p className="help" id="batch-students-help">
-        모임마다 가입한 학생 2~4명의 학교 이메일을 쉼표나 줄바꿈으로 구분하세요.
-        최대 20개까지 등록하며, 일정과 장소는 학생이 정합니다. 잘못된 입력이
-        있으면 전체 등록을 취소하고 입력을 유지합니다.
-      </p>
-      {rows.map((id, index) => (
-        <fieldset
-          className="batch-meeting-row vertical-card"
-          key={id}
-          onChange={() => {
-            if (invalidRow === id) setInvalidRow(undefined);
-          }}
-        >
-          <legend>모임 {index + 1}</legend>
-          {invalidRow === id && (
-            <p className="error-message" id={`batch-error-${id}`}>
-              이 모임의 이름과 학생 이메일을 확인해주세요. 같은 학교에 가입한
-              학생 2~4명을 중복 없이 입력하세요.
-            </p>
-          )}
-          <div>
-            <label htmlFor={`hosted-title-${id}`}>모임 이름</label>
-            <input
-              id={`hosted-title-${id}`}
-              name={`title-${id}`}
-              maxLength={100}
-              required
-              aria-invalid={invalidRow === id || undefined}
-              // biome-ignore lint/a11y/noAutofocus: 모임 등록 창을 열면 첫 입력란에 포커스를 둔다.
-              autoFocus={index === 0}
-            />
-          </div>
-          <div>
-            <label htmlFor={`hosted-students-${id}`}>학생 이메일 · 2~4명</label>
-            <textarea
-              id={`hosted-students-${id}`}
-              name={`students-${id}`}
-              required
-              maxLength={1100}
-              aria-describedby={`batch-students-help${invalidRow === id ? ` batch-error-${id}` : ""}`}
-              aria-invalid={invalidRow === id || undefined}
-              rows={2}
-              placeholder="student1@school.ac.kr, student2@school.ac.kr"
-            />
-          </div>
-          <button
-            className="text-button"
-            type="button"
-            disabled={rows.length === 1}
-            onClick={() => {
-              onDirtyChange(true);
-              setInvalidRow(undefined);
-              setRows((current) => current.filter((row) => row !== id));
-            }}
-          >
-            모임 {index + 1} 입력 삭제
-          </button>
-        </fieldset>
-      ))}
-      <button
-        className="button"
-        type="button"
-        disabled={rows.length >= 20}
-        onClick={() => {
-          onDirtyChange(true);
-          setRows((current) => [...current, Math.max(...current) + 1]);
-        }}
-      >
-        모임 입력 추가
-      </button>
-    </Form>
-  );
-}
-
 type ProjectNotice = Notice & {
   version: number;
   etag: string;
@@ -667,31 +101,58 @@ type ProjectNotice = Notice & {
   submissionSummary?: { total: number; completed: number };
 };
 
+// 대상 모임이 바뀌면 서버는 어느 모임에도 게시하지 않는다.
+// 이때 onTargetsMissing이 대상을 다시 불러오고, 반환한 문구를 오류로 안내한다.
+export async function publishToMeetings(
+  input: Parameters<typeof rpc.hostedMeetings.publish.mutate>[0],
+  onTargetsMissing?: () => Promise<string>,
+) {
+  try {
+    await rpc.hostedMeetings.publish.mutate(input);
+  } catch (cause) {
+    const error = requestError(cause);
+    if (
+      !onTargetsMissing ||
+      !(error instanceof RequestError) ||
+      (error.code !== "NOT_FOUND" && error.code !== "STATE_CONFLICT")
+    )
+      throw cause;
+    throw new RequestError(await onTargetsMissing(), error.status, error.code);
+  }
+}
+
 export function NoticeForm({
   projectId,
-  createAction,
   initial,
   selected,
+  note,
+  stage,
   clear,
   onBusy,
   dirty,
   onDirtyChange,
   onConflict,
+  onTargetsMissing,
 }: {
+  // 지정하면 프로젝트의 전체 모임에, 없으면 selected의 모임에 게시한다.
   projectId?: string;
-  createAction?: MeetingRef;
   initial?: ProjectNotice;
+  // 대상 모임의 ID와 이름
   selected: Record<string, string>;
+  note?: string;
+  stage?: "waiting" | "unscheduled";
   clear: () => void;
   onBusy: (busy: boolean) => void;
   dirty: boolean;
   onDirtyChange: (dirty: boolean) => void;
   onConflict?: () => void;
+  onTargetsMissing?: () => Promise<string>;
 }) {
   const [configure, setConfigure] = useState(
     Boolean(initial?.documentRequirements),
   );
-  const meetingIds = Object.keys(selected);
+  const meetingIds = Object.keys(selected),
+    titles = Object.values(selected);
   const defaults = initial?.documentRequirements;
   return (
     <Form
@@ -705,9 +166,10 @@ export function NoticeForm({
           ? "공지 수정 저장"
           : projectId
             ? "전체 모임에 공지 게시"
-            : "이 모임에 공지 게시"
+            : meetingIds.length > 1
+              ? `모임 ${meetingIds.length}개에 공지 게시`
+              : "이 모임에 공지 게시"
       }
-      disabled={!projectId && !createAction}
       submit={async (f) => {
         const content = {
           title: String(f.get("title")),
@@ -731,23 +193,38 @@ export function NoticeForm({
             ...content,
             documentRequirements: content.documentRequirements ?? undefined,
           };
-          if (createAction)
-            await rpc.hostedMeetings.publish.mutate({
-              ...body,
-              meetingIds: [createAction.meetingId],
-            });
-          else if (projectId)
-            await rpc.projects.publish.mutate({ projectId, ...body });
-          else return;
+          if (projectId) {
+            try {
+              await rpc.projects.publish.mutate({ projectId, ...body });
+            } catch (cause) {
+              const error = requestError(cause);
+              if (
+                !(error instanceof RequestError) ||
+                error.code !== "STATE_CONFLICT"
+              )
+                throw cause;
+              throw new RequestError(
+                "공지를 받을 모임이 없어요. 모임을 등록한 뒤 다시 시도해 주세요.",
+                error.status,
+                error.code,
+              );
+            }
+          } else {
+            await publishToMeetings(
+              { ...body, meetingIds, stage },
+              onTargetsMissing,
+            );
+          }
         }
         clear();
       }}
     >
       <p role="status">
         {meetingIds.length
-          ? `대상 모임 ${meetingIds.length}개: ${Object.values(selected).join(", ")}`
+          ? `대상 모임 ${meetingIds.length}개: ${titles.slice(0, 10).join(", ")}${titles.length > 10 ? ` 외 ${titles.length - 10}개` : ""}`
           : "이 프로젝트의 전체 모임에 게시합니다. 대상은 변경할 수 없습니다."}
       </p>
+      {note && <p className="help">{note}</p>}
       <label htmlFor="notice-title">공지 제목</label>
       <input
         id="notice-title"
@@ -766,14 +243,16 @@ export function NoticeForm({
         maxLength={5000}
         defaultValue={initial?.body}
       />
-      <label className="check-line">
-        <input
-          type="checkbox"
-          checked={configure}
-          onChange={(e) => setConfigure(e.target.checked)}
-        />
-        이 공지로 제출 서류 설정
-      </label>
+      {!stage && (
+        <label className="check-line">
+          <input
+            type="checkbox"
+            checked={configure}
+            onChange={(e) => setConfigure(e.target.checked)}
+          />
+          이 공지로 제출 서류 설정
+        </label>
+      )}
       {configure && (
         <fieldset>
           <legend>제출을 요구할 서류</legend>
@@ -804,6 +283,29 @@ export function NoticeForm({
   );
 }
 
+// 열 때마다 새로 마운트해 이전 입력을 남기지 않는다.
+export function NoticeDialog({
+  title,
+  onClose,
+  onPublished,
+  ...target
+}: {
+  title: string;
+  onClose: () => void;
+  onPublished: () => void;
+} & Pick<
+  Parameters<typeof NoticeForm>[0],
+  "projectId" | "selected" | "note" | "stage" | "onTargetsMissing"
+>) {
+  const { close, confirmation, busy, ...form } = useFormDialog(onClose);
+  return (
+    <PopupDialog title={title} open onClose={close}>
+      <NoticeForm {...target} {...form} clear={onPublished} />
+      {confirmation}
+    </PopupDialog>
+  );
+}
+
 export function ProjectNotices({
   projectId,
   onCreate,
@@ -812,7 +314,7 @@ export function ProjectNotices({
 }: {
   timezone?: string;
   projectId: string;
-  onCreate: () => void;
+  onCreate?: () => void;
   onChanged?: () => void;
 }) {
   const state = useProjectNotices(projectId);
@@ -832,7 +334,7 @@ export function ProjectNotices({
         <button
           type="button"
           className="button notice-create"
-          disabled={form.busy}
+          disabled={form.busy || !onCreate}
           aria-label="공지사항 작성"
           title="공지사항 작성"
           aria-haspopup="dialog"
@@ -855,8 +357,9 @@ export function ProjectNotices({
         </button>
       </div>
       <p className="help">
-        작성한 공지는 전체 소속 모임에 게시됩니다. 공지를 열면 수정·삭제
-        아이콘을 사용할 수 있습니다.
+        {onCreate
+          ? "작성한 공지는 전체 소속 모임에 게시됩니다. 공지를 열면 수정·삭제 아이콘을 사용할 수 있습니다."
+          : "공지를 쓰려면 먼저 모임을 등록하세요."}
       </p>
       <LoadFeedback state={state} />
       {state.data && (
@@ -1031,8 +534,6 @@ type Notice = {
 };
 export function NoticeCard({
   notice: n,
-  meetingId,
-  members,
   onEdit,
   onDelete,
   audience,
@@ -1042,21 +543,12 @@ export function NoticeCard({
   timezone?: string;
   notice: Notice;
   summary?: { total: number; completed: number };
-  meetingId?: string;
-  members?: InstitutionHostedMeeting["members"];
   onEdit?: () => void;
   onDelete?: () => void;
   audience?: string;
 }) {
   const required = n.documentRequirements;
   const requests = required && (required.activity || required.expenses);
-  const submissions = required
-    ? members?.map((m) => ({
-        ...m,
-        complete: documentsComplete(required, m.documents),
-      }))
-    : undefined;
-  const completed = submissions?.filter((m) => m.complete).length ?? 0;
   return (
     <article className="submission-record notice-record">
       <div className="notice-heading">
@@ -1127,53 +619,6 @@ export function NoticeCard({
             </span>
           </span>
         )}
-        {requests && submissions && (
-          <Popup
-            title="서류 제출 현황"
-            triggerClassName="button notice-submissions"
-            trigger={
-              <>
-                <span
-                  className="capacity-dots"
-                  role="img"
-                  aria-label={`${submissions.length}명 중 ${completed}명 제출 완료`}
-                >
-                  {submissions.map((m) => (
-                    <i
-                      key={m.userId}
-                      aria-hidden="true"
-                      className={m.complete ? "filled" : undefined}
-                    />
-                  ))}
-                </span>
-                <span>
-                  {completed}/{submissions.length}명 제출
-                </span>
-              </>
-            }
-          >
-            <p className="help">
-              이 공지가 요구한 서류의 현재 제출 상태입니다. 채워진 원은 제출
-              완료, 빈 원은 미제출입니다.
-            </p>
-            {submissions.map((m) => (
-              <article className="submission-record" key={m.userId}>
-                <h3>
-                  참여자 {m.memberNo} ·{" "}
-                  {m.complete ? "제출 완료" : "미제출 서류 있음"}
-                </h3>
-                {m.documents && (
-                  <DocumentView
-                    timezone={timezone}
-                    meetingId={meetingId!}
-                    userId={m.userId}
-                    documents={m.documents}
-                  />
-                )}
-              </article>
-            ))}
-          </Popup>
-        )}
       </div>
     </article>
   );
@@ -1181,47 +626,28 @@ export function NoticeCard({
 
 export function Notices({
   id,
-  read,
-  publish,
-  institution,
-  members,
-  reload,
+  onRefresh,
   timezone = "UTC",
+  empty = "게시된 공지사항이 없습니다. 담당자가 공지를 등록하면 여기에 표시됩니다.",
 }: {
   timezone?: string;
   id: string;
-  read: MeetingRef;
-  publish?: MeetingRef;
-  institution: boolean;
-  members?: InstitutionHostedMeeting["members"];
-  reload: () => void;
+  // 지정하면 새로고침 버튼을 두고 공지와 함께 모임 정보도 다시 불러온다.
+  onRefresh?: () => void;
+  empty?: string;
 }) {
-  const state = useHostedNotices(read.meetingId);
-  const [composing, setComposing] = useState(false);
-  const form = useFormDialog(() => setComposing(false));
+  const state = useHostedNotices(id);
   return (
     <section className="detail-section vertical-card">
       <div className="section-heading notice-section-heading">
         <h2>공지사항</h2>
-        {publish && (
-          <button
-            type="button"
-            className="button notice-create"
-            aria-label="공지사항 작성"
-            title="공지사항 작성"
-            aria-haspopup="dialog"
-            onClick={() => setComposing(true)}
-          >
-            <ManagementIcon action="edit" label="공지사항 작성" />
-          </button>
-        )}
-        {!institution && (
+        {onRefresh && (
           <button
             type="button"
             className="text-button"
             onClick={() => {
               state.reload();
-              reload();
+              onRefresh();
             }}
             disabled={state.loading}
           >
@@ -1233,21 +659,11 @@ export function Notices({
       {state.data && (
         <>
           {state.data.data.length === 0 ? (
-            <p className="muted">
-              {institution
-                ? "게시된 공지사항이 없습니다. 우측 상단 버튼으로 첫 공지를 작성해보세요."
-                : "게시된 공지사항이 없습니다. 담당자가 공지를 등록하면 여기에 표시됩니다."}
-            </p>
+            <p className="muted">{empty}</p>
           ) : (
             <div className="notice-list">
               {state.data.data.map((n) => (
-                <NoticeCard
-                  timezone={timezone}
-                  key={n.id}
-                  notice={n}
-                  meetingId={id}
-                  members={institution ? members : undefined}
-                />
+                <NoticeCard timezone={timezone} key={n.id} notice={n} />
               ))}
             </div>
           )}
@@ -1260,32 +676,34 @@ export function Notices({
           </div>
         </>
       )}
-      {publish && composing && (
-        <PopupDialog title="이 모임에 공지" open onClose={form.close}>
-          <NoticeForm
-            createAction={publish}
-            selected={{ [id]: "현재 모임" }}
-            {...form}
-            clear={() => {
-              setComposing(false);
-              state.reload();
-              reload();
-            }}
-          />
-          {form.confirmation}
-        </PopupDialog>
-      )}
     </section>
   );
 }
 
-export function HostedMeetingDetail({
-  id,
-  institution = false,
+export function ReferencePoster({
+  type,
+  triggerClassName,
 }: {
-  id: string;
-  institution?: boolean;
+  type?: HostedActivityType;
+  triggerClassName?: string;
 }) {
+  return type && type !== "general" ? (
+    <Popup
+      title="활동 참고 포스터"
+      trigger="참고 포스터 보기"
+      triggerClassName={triggerClassName}
+    >
+      <HostedActivityPoster type={type} />
+      <p className="help">
+        참고 포스터입니다. 실제 일정·장소는 활동 안내를 확인하세요. 앱에서는
+        지원금 지급·정산을 제공하지 않습니다.
+      </p>
+    </Popup>
+  ) : null;
+}
+
+// 배정된 학생이 보는 모임 상세다. 담당자 화면은 hosted-meeting-manager.tsx에 있다.
+export function HostedMeetingDetail({ id }: { id: string }) {
   const state = useQueryState(
       useQuery({
         queryKey: ["hostedMeetingDetail", id],
@@ -1299,35 +717,18 @@ export function HostedMeetingDetail({
       }),
     ),
     d = state.data;
-  const ref = { meetingId: id };
-  const isInstitution = d?.me?.role === "institution";
-  const projectId = institution ? d?.m.projectId : undefined;
-  const backHref = projectId
-    ? projectPath(projectId)
-    : institution
-      ? base(true)
-      : "/meetings/manage";
-  const backLabel = projectId
-    ? "프로젝트로 돌아가기"
-    : institution
-      ? "프로젝트 관리로 돌아가기"
-      : "모임 관리로 돌아가기";
   return (
     <>
-      <PageBackLink href={backHref}>{backLabel}</PageBackLink>
+      <PageBackLink href="/meetings/manage#hosted">
+        모임 관리로 돌아가기
+      </PageBackLink>
       <LoadFeedback state={state} />
       {d && (
         <>
           <Heading
             title={d.m.title}
             description={`${scheduleLabel(d.m)} · ${d.m.place ?? "장소 미정"}`}
-          >
-            {isInstitution && (
-              <div className="management-actions">
-                <DeleteHostedMeeting action={ref} projectId={d.m.projectId} />
-              </div>
-            )}
-          </Heading>
+          />
           <section className="time-banner">
             <span className="badge">대학 주관</span>
             <h2>활동 안내</h2>
@@ -1340,33 +741,19 @@ export function HostedMeetingDetail({
               활동 서류는 제출한 본인과 주관 담당자만 확인합니다.
               연락처·계좌번호 등 불필요한 개인정보를 작성하지 마세요.
             </p>
-            {d.m.activityType && d.m.activityType !== "general" && (
-              <Popup title="활동 참고 포스터" trigger="참고 포스터 보기">
-                <HostedActivityPoster type={d.m.activityType} />
-                <p className="help">
-                  참고 포스터입니다. 실제 일정·장소는 위 활동 안내를 확인하세요.
-                  앱에서는 지원금 지급·정산을 제공하지 않습니다.
-                </p>
-              </Popup>
-            )}
+            <ReferencePoster type={d.m.activityType} />
           </section>
           <Notices
             timezone={d.c?.school?.timezone ?? "UTC"}
             id={id}
-            read={ref}
-            publish={isInstitution ? ref : undefined}
-            institution={institution}
-            members={"members" in d.m ? d.m.members : undefined}
+            onRefresh={state.reload}
+          />
+          <StudentDocuments
+            meeting={d.m}
+            c={d.c!}
+            me={d.me}
             reload={state.reload}
           />
-          {!institution && (
-            <StudentDocuments
-              meeting={d.m}
-              c={d.c!}
-              me={d.me}
-              reload={state.reload}
-            />
-          )}
         </>
       )}
     </>
@@ -1422,7 +809,7 @@ function StudentDocuments({
               label="참여 취소·서류 삭제"
               submit={async () => {
                 await rpc.hostedMeetings.leave.mutate(ref);
-                return "/meetings/manage";
+                return "/meetings/manage#hosted";
               }}
             >
               <label className="check-line">
@@ -1437,47 +824,19 @@ function StudentDocuments({
   );
 }
 
-function DeleteHostedMeeting({
-  action,
-  projectId,
-}: {
-  action: MeetingRef;
-  projectId?: string;
-}) {
-  return (
-    <Popup
-      title="주관 모임 삭제"
-      trigger={<ManagementIcon action="delete" label="주관 모임 삭제" />}
-      triggerClassName="button danger management-button"
-    >
-      <Form
-        danger
-        label="주관 모임·전체 서류 삭제"
-        submit={async () => {
-          await rpc.hostedMeetings.close.mutate(action);
-          return projectId ? projectPath(projectId) : base(true);
-        }}
-      >
-        <label className="check-line">
-          <input type="checkbox" name="confirm" required />
-          모임과 모든 참여·공지·제출 서류를 함께 삭제합니다. 삭제 후 되돌릴 수
-          없습니다.
-        </label>
-      </Form>
-    </Popup>
-  );
-}
-
-function DocumentView({
+export function DocumentView({
   meetingId,
   userId,
   documents,
   timezone,
+  expanded = false,
 }: {
   timezone: string;
   meetingId: string;
   userId: string;
   documents: Documents;
+  // 이미 팝업 안이면 내용을 바로 펼쳐 보여 준다.
+  expanded?: boolean;
 }) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -1507,6 +866,47 @@ function DocumentView({
       setPending(false);
     }
   }
+  const content = (
+    <>
+      {documents.activitySubmitted && (
+        <>
+          <h3>활동 내용</h3>
+          <p className="document-text">{documents.content}</p>
+          <h3>활동 성과</h3>
+          <p className="document-text">{documents.outcome}</p>
+        </>
+      )}
+      {documents.expensesSubmitted && (
+        <>
+          <h3>활동비 사용 내역</h3>
+          {documents.expenses.length === 0 ? (
+            <p>지출 없음</p>
+          ) : (
+            <ul className="expense-items">
+              {documents.expenses.map((e, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: 제출된 읽기 전용 항목에는 ID가 없다.
+                <li key={i}>
+                  <span>
+                    {e.date} · {e.description}
+                  </span>
+                  <strong>{e.amount.toLocaleString("ko-KR")}원</strong>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p>
+            <strong>
+              합계{" "}
+              {documents.expenses
+                .reduce((n, e) => n + e.amount, 0)
+                .toLocaleString("ko-KR")}
+              원
+            </strong>
+          </p>
+        </>
+      )}
+    </>
+  );
   return (
     <div className="document-view">
       {error && <p role="alert">{error}</p>}
@@ -1514,45 +914,7 @@ function DocumentView({
         최초 제출 {formatTimestamp(documents.submittedAt, timezone)} · 최종 수정{" "}
         {formatTimestamp(documents.updatedAt, timezone)}
       </p>
-      <Popup title="제출 서류 보기">
-        {documents.activitySubmitted && (
-          <>
-            <h3>활동 내용</h3>
-            <p className="document-text">{documents.content}</p>
-            <h3>활동 성과</h3>
-            <p className="document-text">{documents.outcome}</p>
-          </>
-        )}
-        {documents.expensesSubmitted && (
-          <>
-            <h3>활동비 사용 내역</h3>
-            {documents.expenses.length === 0 ? (
-              <p>지출 없음</p>
-            ) : (
-              <ul className="expense-items">
-                {documents.expenses.map((e, i) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: 제출된 읽기 전용 항목에는 ID가 없다.
-                  <li key={i}>
-                    <span>
-                      {e.date} · {e.description}
-                    </span>
-                    <strong>{e.amount.toLocaleString("ko-KR")}원</strong>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p>
-              <strong>
-                합계{" "}
-                {documents.expenses
-                  .reduce((n, e) => n + e.amount, 0)
-                  .toLocaleString("ko-KR")}
-                원
-              </strong>
-            </p>
-          </>
-        )}
-      </Popup>
+      {expanded ? content : <Popup title="제출 서류 보기">{content}</Popup>}
       <div className="form-actions">
         {documents.activitySubmitted && (
           <button

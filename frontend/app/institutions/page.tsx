@@ -1,4 +1,3 @@
-import "../components/home-dashboard.css";
 import { requireAccount } from "../components/server-session";
 import InstitutionHome from "./home";
 

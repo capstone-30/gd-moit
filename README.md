@@ -16,10 +16,10 @@
 
 로컬 데모의 합성 계정과 데이터를 모바일 뷰로 촬영했다(이미지를 클릭하면 원본이 열린다).
 
-| 학생 홈 | 모임 찾기 | 함께 가능한 시간 | 대학 담당자 프로젝트 관리 |
+| 학생 홈 | 모임 찾기 | 함께 가능한 시간 | 대학 담당자 홈 |
 | --- | --- | --- | --- |
-| [![학생 홈에서 가능 시간과 참여 모임 확인](docs/features/assets/student-home.png)](docs/features/assets/student-home.png) | [![유형별 열린 모임 탐색](docs/features/assets/meeting-discovery.png)](docs/features/assets/meeting-discovery.png) | [![참여자 모두 가능한 교시를 표시한 시간표](docs/features/assets/meeting-coordination.png)](docs/features/assets/meeting-coordination.png) | [![주관 프로젝트의 소속 모임과 공지 관리](docs/features/assets/institution-projects.png)](docs/features/assets/institution-projects.png) |
-| 가능 시간, 참여 모임, 배정 활동을 확인한다. | 모각공·커피챗·런치챗·회고 모임을 찾아 참여한다. | 참여자 전원이 가능한 교시를 확인하고 조율한다. | 프로젝트별 소속 모임, 공지, 제출 서류를 관리한다. |
+| [![학생 홈의 주간 시간표에서 모임과 가능 시간 확인](docs/features/assets/student-home.png)](docs/features/assets/student-home.png) | [![내 시간과 겹치는 순서로 묶은 모임 목록](docs/features/assets/meeting-discovery.png)](docs/features/assets/meeting-discovery.png) | [![참여자 모두 가능한 교시를 표시한 시간표](docs/features/assets/meeting-coordination.png)](docs/features/assets/meeting-coordination.png) | [![서류를 기다리는 모임과 일정을 정하지 않은 모임을 모은 담당자 홈](docs/features/assets/institution-home.png)](docs/features/assets/institution-home.png) |
+| 한 주의 모임과 비어 있는 시간을 시간표로 확인한다. | 내 시간과 겹치는 모임부터 찾아 참여한다. | 참여자 전원이 가능한 교시를 확인하고 조율한다. | 프로젝트별 소속 모임, 공지, 제출 서류를 관리한다. |
 
 ## 기술 스택
 

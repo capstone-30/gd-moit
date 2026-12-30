@@ -2,23 +2,23 @@ import { ApiError, requireThat } from "./errors";
 
 export type Page = {
   limit: number;
-  after: null | { at: string; id: string; rank?: number };
+  after: null | { at: string; id: string; rank?: number; keys?: string[] };
 };
-type CursorRow = { id: string; cursor_at: string; cursor_rank?: number };
-
-const toBase64Url = (value: string) =>
-  btoa(value).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-
-const fromBase64Url = (value: string) => {
-  const padded = value
-    .replace(/-/g, "+")
-    .replace(/_/g, "/")
-    .padEnd(Math.ceil(value.length / 4) * 4, "=");
-  return atob(padded);
+type CursorRow = {
+  id: string;
+  cursor_at: string;
+  cursor_rank?: number;
+  cursor_keys?: string[];
 };
 
-export function cursor(at: string, id: string, rank?: number) {
-  return toBase64Url(JSON.stringify({ at, id, rank }));
+export function cursor(at: string, id: string, rank?: number, keys?: string[]) {
+  const bytes = new TextEncoder().encode(
+    JSON.stringify({ at, id, rank, keys }),
+  );
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
 }
 
 export function cursorPage({
@@ -31,8 +31,18 @@ export function cursorPage({
   let after = null;
   if (encoded) {
     try {
-      requireThat(encoded.length <= 2048, 400, "INVALID_INPUT");
-      const parsed = JSON.parse(fromBase64Url(encoded));
+      requireThat(
+        encoded.length <= 2048 && /^[\w-]+$/.test(encoded),
+        400,
+        "INVALID_INPUT",
+      );
+      const base64 = encoded.replace(/-/g, "+").replace(/_/g, "/");
+      const bytes = Uint8Array.from(atob(base64), (character) =>
+        character.charCodeAt(0),
+      );
+      const parsed = JSON.parse(
+        new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+      );
       requireThat(
         typeof parsed.at === "string" &&
           /^\d{4}-\d\d-\d\dT/.test(parsed.at) &&
@@ -47,8 +57,22 @@ export function cursorPage({
         400,
         "INVALID_INPUT",
       );
+      requireThat(
+        parsed.keys === undefined ||
+          (Array.isArray(parsed.keys) &&
+            parsed.keys.length === 3 &&
+            parsed.keys.every(
+              (key: unknown) =>
+                typeof key === "string" &&
+                key.length <= 200 &&
+                !key.includes("\0"),
+            )),
+        400,
+        "INVALID_INPUT",
+      );
       after = {
         at: parsed.at,
+        ...(parsed.keys === undefined ? {} : { keys: parsed.keys }),
         id: parsed.id,
         ...(parsed.rank === undefined ? {} : { rank: parsed.rank }),
       };
@@ -70,7 +94,7 @@ export function paginate<T extends CursorRow, U>(
     data: data.map(map),
     nextCursor:
       rows.length > p.limit && last
-        ? cursor(last.cursor_at, last.id, last.cursor_rank)
+        ? cursor(last.cursor_at, last.id, last.cursor_rank, last.cursor_keys)
         : null,
   };
 }

@@ -2,17 +2,21 @@
 import AppLink from "../../components/app-link";
 import { Heading, LoadFeedback, PageBackLink } from "../../components/client";
 import { useAccountContext } from "../../components/data";
+import "../../components/step-flow.css";
 import NewMeetingForm from "./new-meeting-form";
 export default function NewMeeting() {
   const state = useAccountContext(),
     d = state.data;
+  const term =
+    d && !d.me.creationRestricted && d.c.places.length ? d.c.term : null;
   return (
-    <div className="narrow create-page">
-      <PageBackLink href="/meetings">모임 찾기로 돌아가기</PageBackLink>
-      <Heading
-        title="모임 열기"
-        description="관심사를 먼저 정하고, 시간은 참여자와 함께 맞춰요."
-      />
+    <div className="create-page">
+      {!term && (
+        <>
+          <PageBackLink href="/meetings">모임 찾기로 돌아가기</PageBackLink>
+          <Heading title="모임 열기" />
+        </>
+      )}
       <LoadFeedback state={state} />
       {d &&
         (d.me.creationRestricted ? (
@@ -31,7 +35,7 @@ export default function NewMeeting() {
               </AppLink>
             </div>
           </div>
-        ) : !d.c.term || !d.c.places.length ? (
+        ) : !term ? (
           <div className="empty-state">
             <h2>개설 준비 중입니다</h2>
             <p>학기와 공개 장소가 설정된 뒤 모임을 열 수 있습니다.</p>
@@ -40,7 +44,7 @@ export default function NewMeeting() {
             </AppLink>
           </div>
         ) : (
-          <NewMeetingForm config={d.c} />
+          <NewMeetingForm termId={term.id} places={d.c.places} />
         ))}
     </div>
   );

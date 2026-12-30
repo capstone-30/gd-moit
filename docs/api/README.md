@@ -11,8 +11,9 @@
 | `configuration` | 공개 | 학교·학기·장소·가입 설정 |
 | `me` | 학생·담당자 | 본인 계정 |
 | `availability.history`, `availability.byTerm` | 학생 | 저장한 학기 목록 또는 지정한 `termId`의 가능 시간 |
-| `meetings.list` | 학생 | `type`과 `membership`으로 필터링한 자율 모임 |
-| `hostedMeetings.list` | 학생·담당자 | 배정받거나 주관하는 모임. 담당자는 `projectId`로 소유 프로젝트를 지정할 수 있다. |
+| `meetings.list` | 학생 | `type`과 `membership`으로 필터링한 자율 모임. `membership=joined`의 첫 페이지에는 같은 필터의 전체 미확정 모임 수(`pendingCount`)를 포함한다. |
+| `hostedMeetings.list` | 학생·담당자 | 배정받거나 주관하는 모임. 담당자는 `projectId`로 소유 프로젝트를, `stage`로 [진행 단계](../features/institution.md#진행-단계)를 지정할 수 있다. 학생에게는 요구된 서류를 본인이 모두 제출했는지(`documentsSubmitted`)를, 담당자에게는 제출 인원(`submittedCount`)과 진행 단계(`stage`)를 반환한다. |
+| `hostedMeetings.overview` | 담당자 | 본인 주관 모임 전체의 단계별 모임 수, 미제출 참여자 수와 담당자 홈 목록 |
 | `auth.csrf`, `auth.issueOtp`, `auth.login`, `auth.logout` | 공개 | CSRF 토큰, 인증번호 발급 결과, 로그인 계정, 로그아웃 |
 | `account.update`, `availability.save` | 학생 | 프로필과 학기별 가능 시간 저장 |
 | `account.delete` | 학생·담당자 | 탈퇴와 세션 폐기 |
@@ -20,12 +21,16 @@
 | `meetings.confirm`, `cancelConfirmation`, `propose`, `proposal`, `accept`, `withdraw`, `reject` | 참여 학생 | 일정 확정과 제안 조율 |
 | `meetings.comments`, `comment`, `addComment`, `writeDraft` | 참여 학생 | 코멘트와 글쓰기 보조 |
 | `safety.blocks`, `block`, `unblock`, `report`, `receipt` | 학생 | 차단 목록·변경과 신고·접수 확인 |
-| `projects.list`, `detail`, `create`, `rename`, `delete`, `createMeetings` | 담당자 | 소유 프로젝트 관리와 모임 일괄 등록 |
+| `projects.list`, `detail`, `create`, `rename`, `delete`, `createMeetings` | 담당자 | 소유 프로젝트 관리와 모임 일괄 등록. `list`와 `detail`은 모임·참여자·미제출 참여자 수와 단계별 모임 수를 함께 반환한다. |
 | `projects.notices`, `notice`, `publish`, `updateNotice`, `deleteNotice` | 담당자 | 프로젝트 공지 조회와 관리 |
 | `hostedMeetings.detail`, `notices`, `notice` | 학생·담당자 | 주관 모임 상세와 공지 |
 | `hostedMeetings.schedule`, `submit`, `leave` | 참여 학생 | 일정 설정, 서류 제출과 나가기 |
-| `hostedMeetings.publish`, `close` | 담당자 | 하나 이상의 모임에 공지 발행과 모임 삭제 |
+| `hostedMeetings.publish`, `close` | 담당자 | 하나 이상의 모임에 공지 발행과 모임 삭제. 홈 안내 공지는 `stage`(`waiting` 또는 `unscheduled`)를 보내며 제출 요구를 설정할 수 없다. 현재 단계의 발송 대상과 다르면 전체 게시를 거부한다(`STATE_CONFLICT`). |
 | `hostedMeetings.download` | 담당자·제출자 본인 | 제출 서류 CSV 문자열 |
+
+## 목록 페이지
+
+- 담당자 주관 모임 목록은 단계 필터에 따른 홈 순서 또는 프로젝트·모임 이름순으로 페이지를 나눈다. 학생 목록은 등록 최신순이다. 커서는 같은 필터를 쓴 목록에 전달한다.
 
 ## 인증과 변경 요청
 

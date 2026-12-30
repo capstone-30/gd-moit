@@ -1,0 +1,509 @@
+/* 담당자 화면: 홈, 프로젝트 관리, 프로젝트 화면의 표, 모임 상세 */
+.staff-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+}
+.staff-page > .page-back {
+  justify-self: start;
+  margin-bottom: calc(var(--space-sm) * -1);
+}
+.staff-page .page-heading {
+  gap: var(--space-md) var(--space-lg);
+  margin-bottom: var(--space-sm);
+  padding-inline: var(--space-xs);
+}
+.staff-page .feedback {
+  margin-top: 0;
+}
+.staff-page .detail-section {
+  margin-top: 0;
+  padding: 26px 32px 20px;
+}
+.staff-page .type-filters {
+  margin-bottom: 0;
+}
+.staff-columns,
+.staff-columns > div {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+}
+@media (min-width: 60rem) {
+  .staff-columns {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+}
+@media (max-width: 39.99rem) {
+  .staff-page,
+  .staff-columns,
+  .staff-columns > div {
+    gap: 12px;
+  }
+  .staff-page .page-heading {
+    padding-inline: var(--space-sm);
+  }
+  .staff-page .detail-section {
+    padding: 20px 20px 12px;
+  }
+}
+.nowrap {
+  white-space: nowrap;
+}
+
+/* 홈 */
+.staff-home .row-text p span:not(:first-child)::before {
+  content: " · ";
+}
+.staff-home .row {
+  gap: 12px;
+}
+.date-tile {
+  align-content: center;
+  line-height: 1.2;
+}
+.date-tile span {
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.date-tile strong {
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+@media (max-width: 39.99rem) {
+  .staff-home .rows li:nth-child(n + 4) {
+    display: none;
+  }
+  /* 프로젝트 이름과 지난 날수를 한 줄씩 나눈다. */
+  .staff-home .row-text p span {
+    display: block;
+  }
+  .staff-home .row-text p span:not(:first-child)::before {
+    content: none;
+  }
+}
+
+/* 프로젝트 관리 */
+.project-list {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+}
+.project-list .page-heading {
+  flex-direction: row;
+  align-items: center;
+}
+.project-list .page-heading > .button {
+  width: auto;
+  align-self: center;
+}
+.project-cards,
+.stage-counts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.project-cards {
+  display: grid;
+  gap: var(--space-md);
+}
+.project-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-lg);
+  padding: var(--space-lg);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+.project-card .row-poster,
+.project-card > .icon-tile {
+  width: 84px;
+  height: 105px;
+}
+.project-card-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+.project-card-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-md);
+}
+.project-card-heading > div {
+  min-width: 0;
+}
+.project-card h2 {
+  color: var(--color-ink);
+  font-size: 1.3125rem;
+  font-weight: 800;
+}
+.stage-bar {
+  display: flex;
+  gap: 3px;
+  height: 8px;
+}
+.stage-bar span {
+  flex: 1 1 0;
+  border-radius: 4px;
+}
+.stage-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) 14px;
+}
+.stage-counts li {
+  white-space: nowrap;
+}
+.stage-counts i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 3px;
+}
+.stage-counts strong {
+  color: var(--color-ink);
+}
+/* 단계는 색만으로 구분하지 않고 바로 아래에 이름과 개수를 함께 적는다. */
+[data-stage="done"] {
+  background: var(--color-accent);
+}
+[data-stage="waiting"] {
+  background: oklch(71% 0.1 254);
+}
+[data-stage="upcoming"] {
+  background: oklch(87% 0.03 254);
+}
+[data-stage="unscheduled"] {
+  border: 1.5px solid var(--color-border);
+}
+.project-card:has(.row-link:active) {
+  background: var(--color-paper-2);
+}
+@media (hover: hover) {
+  .project-card:has(.row-link:hover) {
+    background: var(--color-surface-inset);
+  }
+}
+@media (forced-colors: active) {
+  [data-stage] {
+    border: 1px solid CanvasText;
+  }
+}
+@media (max-width: 39.99rem) {
+  .project-cards {
+    gap: 12px;
+  }
+  .project-card {
+    align-items: flex-start;
+    gap: 14px;
+    padding: 18px var(--space-md);
+  }
+  .project-card .row-poster,
+  .project-card > .icon-tile {
+    width: 64px;
+    height: 80px;
+  }
+  .project-card h2 {
+    font-size: 1.125rem;
+  }
+}
+
+/* 프로젝트 화면 */
+.project-heading {
+  flex-wrap: nowrap;
+}
+.project-heading > div:not(.management-actions) {
+  flex: 1;
+  min-width: 0;
+}
+.project-heading .row-poster,
+.project-heading > .icon-tile {
+  width: 72px;
+  height: 90px;
+  border-radius: var(--radius-control);
+}
+.meeting-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.9375rem;
+}
+.meeting-table :is(th, td) {
+  height: 56px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--color-rule);
+  text-align: left;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.meeting-table thead th {
+  height: 40px;
+  border-top: 0;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.meeting-table td:not(:nth-child(3)) {
+  white-space: nowrap;
+}
+/* 모임 이름이 길어도 이름과 장소가 한 글자씩 끊기지 않게 한다. */
+.meeting-table :is(th[scope="row"], td:nth-child(3)) {
+  min-width: 7.5rem;
+}
+.meeting-table tbody tr {
+  cursor: pointer;
+}
+/* 이름이 여러 줄이어도 아래 프로젝트 이름과 겹치지 않게 위아래 여백을 둔다. */
+.meeting-table button {
+  min-height: 44px;
+  padding: 10px 0;
+  border: 0;
+  background: var(--color-transparent);
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.meeting-table th .help {
+  display: block;
+  margin-top: -8px;
+  padding-bottom: 8px;
+}
+/* 제출 현황과 나란히 두는 가장 좁은 폭에서는 이름 칸이 눌리지 않게 다른 칸을 줄인다. */
+@media (min-width: 60rem) and (max-width: 67.99rem) {
+  .meeting-table :is(th, td) {
+    padding-inline: 8px;
+  }
+  .meeting-table td:nth-child(2) {
+    min-width: 4.75rem;
+    white-space: normal;
+  }
+  .meeting-table td:nth-child(3) {
+    min-width: 6rem;
+  }
+}
+.meeting-table [data-selected] > * {
+  background: var(--color-paper-2);
+}
+.meeting-table [data-selected] > :first-child {
+  border-radius: 12px 0 0 12px;
+}
+.meeting-table [data-selected] > :last-child {
+  border-radius: 0 12px 12px 0;
+}
+.meeting-table [data-selected] button {
+  color: var(--color-accent);
+}
+.meeting-table [data-selected] .badge {
+  background: var(--color-surface);
+}
+@media (hover: hover) {
+  .meeting-table tbody tr:not([data-selected]):hover > * {
+    background: var(--color-surface-inset);
+  }
+}
+.submission-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.submission-summary .capacity-dots i {
+  width: 10px;
+  height: 10px;
+}
+.submission-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+  padding: 26px 24px 20px;
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+.submission-panel h2 {
+  font-size: 1.375rem;
+  font-weight: 800;
+}
+.submission-panel p {
+  margin-top: var(--space-xs);
+  color: var(--color-muted);
+  font-size: 0.9375rem;
+}
+.submission-panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.submission-panel li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 52px;
+  padding-block: 6px;
+  border-top: 1px solid var(--color-rule);
+  font-size: 0.9375rem;
+}
+.submission-panel > .submission-summary {
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.document-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.document-badges .badge {
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+.submission-panel-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+.submission-panel-actions .button {
+  padding-inline: var(--space-sm);
+}
+.submission-panel-actions button.button:not(.primary) {
+  border-color: var(--color-paper-2);
+  background: var(--color-paper-2);
+  color: var(--color-accent);
+}
+@media (min-width: 60rem) {
+  .submission-panel {
+    position: sticky;
+    top: calc(var(--app-bar-height) + var(--space-lg));
+  }
+}
+@media (max-width: 39.99rem) {
+  .project-heading {
+    flex-direction: column;
+  }
+  .project-heading > :is(.row-poster, .icon-tile) {
+    display: none;
+  }
+  .project-heading .management-actions {
+    width: 100%;
+  }
+  .project-heading .management-actions > .button {
+    flex: 1;
+  }
+}
+
+/* 모임 상세 */
+.list-panel.submission-overview {
+  padding-top: 30px;
+}
+.submission-headline {
+  display: grid;
+  gap: 10px;
+  padding: 0 12px 10px;
+}
+.submission-headline h2 {
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+.submission-headline p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--space-md);
+  color: var(--color-muted);
+  font-size: 0.9375rem;
+}
+.submission-headline .capacity-dots i {
+  width: 13px;
+  height: 13px;
+}
+.submission-rows .row {
+  min-height: 72px;
+}
+.submission-rows .icon-tile {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  font-size: 1.0625rem;
+  font-weight: 800;
+}
+.submission-rows .popup {
+  margin: 0;
+}
+.submission-rows .row-button > .icon {
+  margin-left: -8px;
+}
+.staff-facts {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: var(--space-sm) 12px 12px;
+  font-size: 0.9375rem;
+}
+.staff-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+.staff-facts dt {
+  flex-shrink: 0;
+  color: var(--color-muted);
+}
+.staff-facts dd {
+  min-width: 0;
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.staff-facts + .popup {
+  margin: 0;
+  padding-inline: var(--space-xs);
+}
+.delete-meeting {
+  justify-self: center;
+  margin: 0;
+}
+.delete-meeting > .text-button {
+  color: var(--color-error);
+}
+@media (max-width: 39.99rem) {
+  .list-panel.submission-overview {
+    padding-top: 22px;
+  }
+  .submission-headline {
+    padding-inline: var(--space-sm);
+  }
+  .submission-headline h2 {
+    font-size: 1.25rem;
+  }
+  /* 서류별 상태가 이름을 밀어내지 않게 아래 줄로 내린다. */
+  .submission-rows .row {
+    flex-wrap: wrap;
+    row-gap: var(--space-sm);
+  }
+  .submission-rows .document-badges {
+    order: 1;
+    width: 100%;
+    padding-left: 56px;
+  }
+  .staff-facts {
+    padding-inline: var(--space-sm);
+  }
+}

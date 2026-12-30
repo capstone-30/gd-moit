@@ -9,6 +9,7 @@ export {
   list,
   noticeDetail,
   notices,
+  overview,
   projectDetail,
   projectNoticeDetail,
   projectNotices,

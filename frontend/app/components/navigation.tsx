@@ -2,6 +2,7 @@
 import { usePathname } from "next/navigation";
 import { accountHome } from "../../../shared/account";
 import AppLink from "./app-link";
+import { Icon } from "./icons";
 
 export function navigationLinks(pathname: string, institution: boolean) {
   const links = institution
@@ -38,41 +39,7 @@ export function navigationLinks(pathname: string, institution: boolean) {
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
   return links.map((link) => ({ ...link, active: link.href === active }));
 }
-const icons = {
-  home: (
-    <>
-      <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z" />
-      <path d="M9 21v-8h6v8" />
-    </>
-  ),
-  search: (
-    <>
-      <circle cx="10.5" cy="10.5" r="6.5" />
-      <path d="m16 16 4.5 4.5" />
-    </>
-  ),
-  plus: (
-    <>
-      <rect x="3" y="3" width="18" height="18" rx="6" />
-      <path d="M12 8v8m-4-4h8" />
-    </>
-  ),
-  campus: <path d="m3 8 9-5 9 5-9 5-9-5Zm3 2v7c4 3 8 3 12 0v-7M21 8v8" />,
-  dashboard: (
-    <>
-      <rect x="3" y="3" width="7" height="7" rx="2" />
-      <rect x="14" y="3" width="7" height="7" rx="2" />
-      <rect x="3" y="14" width="7" height="7" rx="2" />
-      <rect x="14" y="14" width="7" height="7" rx="2" />
-    </>
-  ),
-  profile: (
-    <>
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
-    </>
-  ),
-};
+// 넓은 화면에서는 상단 막대, 모바일에서는 하단 탭 바로 같은 메뉴를 표시한다.
 export default function Navigation({
   institution = false,
 }: {
@@ -80,44 +47,59 @@ export default function Navigation({
 }) {
   const pathname = usePathname();
   return (
-    <nav
-      className={`bottom-navigation${institution ? " institution-navigation" : ""}`}
-      aria-label="주 메뉴"
-    >
-      <div className="bottom-navigation-inner">
-        {navigationLinks(pathname, institution).map(
-          ({ href, label, icon, active }) => (
-            <AppLink
-              key={href}
-              href={href}
-              aria-label={label}
-              aria-current={active ? "page" : undefined}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                {icons[icon]}
-              </svg>
-              <span className="navigation-label-full">{label}</span>
-              {institution && (
-                <span className="navigation-label-compact" aria-hidden="true">
-                  {label === "프로젝트 생성"
-                    ? "생성"
-                    : label === "프로젝트 관리"
-                      ? "관리"
-                      : label}
-                </span>
-              )}
-            </AppLink>
-          ),
-        )}
+    <header className="app-bar">
+      <div className="app-bar-inner">
+        <AppLink
+          className="app-brand"
+          href={accountHome(institution ? "institution" : "student")}
+          aria-label="모잇 홈으로 이동"
+        >
+          <svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true">
+            <rect width="64" height="64" rx="14.72" fill="#0D57A7" />
+            <g fill="#F9F6F0">
+              <circle cx="24" cy="18" r="4" />
+              <circle cx="40" cy="18" r="4" />
+            </g>
+            <path
+              d="M16 46V37C16 27 32 27 32 37V46M32 37C32 27 48 27 48 37V46"
+              fill="none"
+              stroke="#F9F6F0"
+              strokeWidth="7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          모잇
+        </AppLink>
+        <nav className="app-menu" aria-label="주 메뉴">
+          {navigationLinks(pathname, institution).map(
+            ({ href, label, icon, active }) => {
+              const compact =
+                label === "프로젝트 생성"
+                  ? "생성"
+                  : label === "프로젝트 관리"
+                    ? "관리"
+                    : null;
+              return (
+                <AppLink
+                  key={href}
+                  href={href}
+                  aria-label={label}
+                  aria-current={active ? "page" : undefined}
+                >
+                  <Icon name={icon} />
+                  <span data-long={compact ? true : undefined}>{label}</span>
+                  {compact && (
+                    <span className="app-menu-compact" aria-hidden="true">
+                      {compact}
+                    </span>
+                  )}
+                </AppLink>
+              );
+            },
+          )}
+        </nav>
       </div>
-    </nav>
+    </header>
   );
 }
