@@ -12,7 +12,7 @@
 | `me` | 학생·담당자 | 본인 계정 |
 | `availability.history`, `availability.byTerm` | 학생 | 저장한 학기 목록 또는 지정한 `termId`의 가능 시간 |
 | `meetings.list` | 학생 | `type`과 `membership`으로 필터링한 자율 모임 |
-| `hostedMeetings.list` | 학생·담당자 | 배정받거나 주관하는 모임. 담당자는 `projectId`로 소유 프로젝트를 지정할 수 있다. |
+| `hostedMeetings.list` | 학생·담당자 | 배정받거나 주관하는 모임. 담당자는 `projectId`로 소유 프로젝트를 지정할 수 있다. 학생에게는 요구된 서류를 본인이 모두 제출했는지(`documentsSubmitted`)를, 담당자에게는 제출 인원(`submittedCount`)을 반환한다. |
 | `auth.csrf`, `auth.issueOtp`, `auth.login`, `auth.logout` | 공개 | CSRF 토큰, 인증번호 발급 결과, 로그인 계정, 로그아웃 |
 | `account.update`, `availability.save` | 학생 | 프로필과 학기별 가능 시간 저장 |
 | `account.delete` | 학생·담당자 | 탈퇴와 세션 폐기 |

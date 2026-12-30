@@ -211,6 +211,7 @@ export async function list(db: DB, actor: Actor, p: Page, projectId?: string) {
     ({
       cursor_at,
       submittedCount,
+      documentsSubmitted,
       project_id,
       project_title,
       activity_type,
@@ -230,7 +231,9 @@ export async function list(db: DB, actor: Actor, p: Page, projectId?: string) {
             activityType: activity_type,
           }
         : {}),
-      ...(actor.role === "institution" ? { submittedCount } : {}),
+      ...(actor.role === "institution"
+        ? { submittedCount }
+        : { documentsSubmitted }),
     }),
   );
 }

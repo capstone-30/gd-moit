@@ -1,8 +1,5 @@
 :root {
-  --color-primary-edge: oklch(100% 0 0 / 0.18);
   --color-surface-inset: oklch(98% 0.004 260);
-  --shadow-primary:
-    inset 0 1px 0 var(--color-primary-edge), 0 3px 8px var(--color-shadow);
   --color-paper: oklch(96.5% 0.006 260);
   --color-surface: oklch(100% 0 0);
   --color-ink: oklch(24% 0.018 260);
@@ -16,20 +13,14 @@
   --layout-gutter: 24px;
   --control-height: 52px;
   --panel-padding: 32px;
-  --radius-control: 18px;
-  --radius-panel: 28px;
+  --radius-control: 16px;
+  --radius-panel: 24px;
   --color-shadow: oklch(28% 0.025 260 / 0.04);
   --color-shadow-raised: oklch(28% 0.025 260 / 0.07);
   --color-accent-hover: #0a498d;
-  --shadow-surface:
-    inset 0 1px 0 var(--color-surface), 0 2px 4px var(--color-shadow),
-    0 8px 24px var(--color-shadow);
-  --shadow-navigation:
-    inset 0 1px 0 var(--color-surface), 0 3px 8px var(--color-shadow),
-    0 12px 28px var(--color-shadow-raised);
-  --shadow-control:
-    inset 0 1px 0 var(--color-surface), 0 2px 4px var(--color-shadow);
-  --text-title: clamp(1.75rem, 3.5vw, 2.5rem);
+  --shadow-raised:
+    0 3px 8px var(--color-shadow), 0 12px 28px var(--color-shadow-raised);
+  --text-title: clamp(1.625rem, 3.5vw, 2.125rem);
   --text-section: 1.25rem;
   --text-hero: clamp(2rem, 4vw, 3rem);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -58,30 +49,22 @@
 
 /* Shared application chrome; brand and feature tokens stay project-specific. */
 :root {
-  --navigation-width: 640px;
-  --navigation-gutter: 12px;
-  --navigation-lift: 12px;
-  --bottom-navigation-height: 80px;
-  --radius-navigation: 32px;
   --color-popup-backdrop: oklch(24% 0.018 260 / 0.3);
-  --navigation-label-size: 0.75rem;
-  --content-top: 32px;
-  --navigation-clearance: calc(
-    var(--bottom-navigation-height) +
-    var(--navigation-lift) +
-    32px +
-    env(safe-area-inset-bottom)
-  );
+  --content-top: 40px;
+  /* 로그인 후의 상단 막대(넓은 화면)와 하단 탭 바(모바일)가 차지하는 높이 */
+  --app-bar-height: 0px;
+  --tab-bar-height: 0px;
 }
 @media (min-width: 40rem) {
-  :root {
-    --navigation-gutter: 24px;
-    --navigation-lift: 16px;
-    --navigation-label-size: 0.875rem;
+  :root:has(.app-bar) {
+    --app-bar-height: 68px;
   }
 }
 @media (max-width: 39.99rem) {
   :root {
     --content-top: 24px;
+  }
+  :root:has(.app-bar) {
+    --tab-bar-height: calc(68px + env(safe-area-inset-bottom));
   }
 }

@@ -1,4 +1,23 @@
 import { coordinationRange } from "../../../shared/date";
+import { slotLabel, weekdays } from "../../../shared/slots";
+export function dateLabel(date: string) {
+  const [, month, day] = date.split("-").map(Number);
+  return `${month}월 ${day}일`;
+}
+export function scheduleLabel(date: string, slot: number) {
+  return `${dateLabel(date)} ${slotLabel(slot)}`;
+}
+export function weekdayName(date: string) {
+  return weekdays[new Date(`${date}T00:00:00Z`).getUTCDay() || 7];
+}
+// 표처럼 좁은 자리에 쓰는 "12.22 화 3교시"
+export function shortScheduleLabel(date: string, slot: number) {
+  const [, month, day] = date.split("-").map(Number);
+  return `${month}.${day} ${weekdayName(date)} ${slot % 100}교시`;
+}
+export function daysBetween(from: string, to: string) {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+}
 export function dateRange(
   timezone: string,
   startsOn: string,

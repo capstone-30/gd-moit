@@ -16,7 +16,10 @@ export type HostedMeetingSummary = {
   capacity: number;
   memberCount: number;
   isMember: boolean;
+  // 담당자에게만 반환한다.
   submittedCount?: number;
+  // 학생에게만 반환한다. 요구된 서류를 본인이 모두 제출했는지 나타낸다.
+  documentsSubmitted?: boolean;
 };
 export type SavedAvailability = {
   termId: string;

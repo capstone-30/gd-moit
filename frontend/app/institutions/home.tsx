@@ -3,7 +3,7 @@ import { Heading } from "../components/client";
 
 export default function InstitutionHome() {
   return (
-    <div className="home-dashboard institution-home">
+    <div className="institution-home">
       <Heading
         title="대학 담당자 홈"
         description="캠퍼스 활동을 만들고, 프로젝트와 성과를 살펴보세요."

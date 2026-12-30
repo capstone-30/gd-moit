@@ -69,8 +69,7 @@ type InstitutionHostedMeeting = HostedMeeting & {
   members: { userId: string; memberNo: number; documents: Documents | null }[];
 };
 
-const base = (institution: boolean) =>
-  institution ? "/institutions/meetings" : "/meetings/institution";
+const meetingsPath = "/institutions/meetings";
 // 기관 모임은 소속 프로젝트 화면으로 돌아간다. 프로젝트가 없는 기존 모임은 프로젝트 목록으로 돌아간다.
 const projectPath = (projectId: string) =>
   `/institutions/meetings/projects/${encodeURIComponent(projectId)}`;
@@ -113,7 +112,7 @@ export function HostedProjectMeetings({ projectId }: { projectId?: string }) {
   }
   return (
     <div className="hosted-manager">
-      <PageBackLink href={base(true)}>프로젝트 관리로 돌아가기</PageBackLink>
+      <PageBackLink href={meetingsPath}>프로젝트 관리로 돌아가기</PageBackLink>
       <Heading
         title={project?.title ?? (projectId ? "프로젝트 모임" : "전체 모임")}
         description="모임을 구성하고, 공지와 제출 서류를 관리하세요."
@@ -229,7 +228,7 @@ export function HostedProjectMeetings({ projectId }: { projectId?: string }) {
               ) : (
                 <ul className="meetings">
                   {current.data.map((m) => (
-                    <HostedMeetingCard key={m.id} meeting={m} institution />
+                    <HostedMeetingCard key={m.id} meeting={m} />
                   ))}
                 </ul>
               )}
@@ -504,18 +503,16 @@ export function DocumentRequirementsSummary({
   return <p className="help">제출 요구: {labels.join(" · ") || "없음"}</p>;
 }
 
+// 담당자의 소속 모임 카드다. 학생 화면은 list-rows.tsx의 HostedMeetingRow를 쓴다.
 export function HostedMeetingCard({
   meeting: m,
-  institution = false,
 }: {
   meeting: HostedMeetingSummary;
-  institution?: boolean;
 }) {
-  const href = `${base(institution)}/${m.id}`;
   return (
     <MeetingCardFrame
       title={m.title}
-      href={href}
+      href={`${meetingsPath}/${m.id}`}
       badge="대학 주관"
       capacity={m.capacity}
       memberCount={m.memberCount}
@@ -533,7 +530,7 @@ export function HostedMeetingCard({
       {m.projectTitle ? (
         <p className="help">프로젝트: {m.projectTitle}</p>
       ) : (
-        institution && <p className="help">프로젝트 미지정</p>
+        <p className="help">프로젝트 미지정</p>
       )}
     </MeetingCardFrame>
   );
@@ -1305,8 +1302,8 @@ export function HostedMeetingDetail({
   const backHref = projectId
     ? projectPath(projectId)
     : institution
-      ? base(true)
-      : "/meetings/manage";
+      ? meetingsPath
+      : "/meetings/manage#hosted";
   const backLabel = projectId
     ? "프로젝트로 돌아가기"
     : institution
@@ -1422,7 +1419,7 @@ function StudentDocuments({
               label="참여 취소·서류 삭제"
               submit={async () => {
                 await rpc.hostedMeetings.leave.mutate(ref);
-                return "/meetings/manage";
+                return "/meetings/manage#hosted";
               }}
             >
               <label className="check-line">
@@ -1455,7 +1452,7 @@ function DeleteHostedMeeting({
         label="주관 모임·전체 서류 삭제"
         submit={async () => {
           await rpc.hostedMeetings.close.mutate(action);
-          return projectId ? projectPath(projectId) : base(true);
+          return projectId ? projectPath(projectId) : meetingsPath;
         }}
       >
         <label className="check-line">

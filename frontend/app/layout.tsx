@@ -15,10 +15,11 @@ export default async function Layout({
   const account = await currentAccount();
   return (
     <html lang="ko">
-      <body className={account ? "has-bottom-navigation" : undefined}>
+      <body className={account ? "has-app-bar" : undefined}>
         <a className="skip-link" href="#content">
           본문으로 건너뛰기
         </a>
+        {account && <Navigation institution={account.role === "institution"} />}
         <main id="content" className="main" tabIndex={-1}>
           <QueryProvider key={account?.id}>{children}</QueryProvider>
         </main>
@@ -26,7 +27,6 @@ export default async function Layout({
           <span>관심사가 만나는 시간, 모잇.</span>
           <AppLink href="/privacy">개인정보 처리 안내</AppLink>
         </footer>
-        {account && <Navigation institution={account.role === "institution"} />}
       </body>
     </html>
   );

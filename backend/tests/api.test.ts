@@ -2150,7 +2150,7 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
         ]);
         assert.deepEqual(
           (await query("hostedMeetings.list", {}, student)).data,
-          [{ ...summary, isMember: true }],
+          [{ ...summary, isMember: true, documentsSubmitted: false }],
         );
         assert.equal(
           (
@@ -2340,7 +2340,20 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
         ]);
         assert.deepEqual(
           (await query("hostedMeetings.list", {}, student)).data,
-          [{ ...summary, memberCount: 2, isMember: true }],
+          [
+            {
+              ...summary,
+              memberCount: 2,
+              isMember: true,
+              documentsSubmitted: true,
+            },
+          ],
+        );
+        // 다른 참여자가 제출한 서류를 본인이 제출한 것으로 표시하지 않는다.
+        assert.equal(
+          (await query("hostedMeetings.list", {}, peer)).data[0]
+            .documentsSubmitted,
+          false,
         );
         for (const kind of ["activity", "expenses"]) {
           const file = await read("hostedMeetings.download", staff, {

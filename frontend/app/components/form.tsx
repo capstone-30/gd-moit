@@ -13,6 +13,19 @@ import { ConfirmDialog } from "./popup";
 import { RequestError, requestError } from "./trpc";
 
 export const FormChange = createContext(() => {});
+// 저장하지 않은 입력이 있는 동안 링크·뒤로 이동과 새로고침·창 닫기에서 이탈 확인을 띄운다.
+export function useUnsavedGuard(active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    const guard = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, [active]);
+  useLeaveGuard(active);
+}
 export function Form({
   children,
   submit,
@@ -61,16 +74,7 @@ export function Form({
   useEffect(() => {
     if (destination && !dirty) window.location.assign(destination);
   }, [destination, dirty]);
-  useEffect(() => {
-    if (!dirtyGuard || !dirty) return;
-    const guard = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", guard);
-    return () => window.removeEventListener("beforeunload", guard);
-  }, [dirtyGuard, dirty]);
-  useLeaveGuard(dirtyGuard && dirty);
+  useUnsavedGuard(dirtyGuard && dirty);
 
   const [pending, setPending] = useState<FormData>();
   // 제출 중에는 fieldset이 비활성이라 누른 버튼의 포커스가 사라진다. 처리가 끝나면 포커스를 잃은 경우에만 그 버튼으로 되돌린다.

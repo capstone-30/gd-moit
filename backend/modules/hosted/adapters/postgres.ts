@@ -79,6 +79,8 @@ export function repositories(client: Pick<PoolClient, "query">) {
     count(m.user_id)::integer AS "memberCount",coalesce(bool_or(m.user_id=$3),false) AS "isMember",
     count(d.user_id) FILTER (WHERE (h.require_activity OR h.require_expenses)
       AND (NOT h.require_activity OR d.activity_submitted) AND (NOT h.require_expenses OR d.expenses_submitted))::integer AS "submittedCount",
+    coalesce(bool_or(d.user_id=$3 AND (h.require_activity OR h.require_expenses)
+      AND (NOT h.require_activity OR d.activity_submitted) AND (NOT h.require_expenses OR d.expenses_submitted)),false) AS "documentsSubmitted",
     h.project_id,hp.title AS project_title,hp.activity_type,
     to_char(h.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at
     FROM hosted_meetings h JOIN terms t ON t.id=h.term_id LEFT JOIN places p ON p.id=h.place_id LEFT JOIN hosted_projects hp ON hp.id=h.project_id

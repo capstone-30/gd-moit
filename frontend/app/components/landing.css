@@ -54,7 +54,7 @@
   padding: var(--space-lg);
   border-radius: 32px;
   background: var(--color-surface);
-  box-shadow: var(--shadow-navigation);
+  box-shadow: var(--shadow-raised);
 }
 .landing-demo-types {
   display: grid;
@@ -81,7 +81,6 @@
 .landing-demo-types button[aria-pressed="true"] {
   background: var(--color-surface);
   color: var(--color-accent);
-  box-shadow: var(--shadow-control);
 }
 .landing-demo-status {
   display: flex;
@@ -368,7 +367,6 @@
   padding: var(--panel-padding);
   border-radius: 32px;
   background: var(--color-surface);
-  box-shadow: var(--shadow-surface);
 }
 .landing-roles h3 {
   letter-spacing: -0.03em;

@@ -1,44 +1,57 @@
 "use client";
 import { useState } from "react";
 import type { Config, Me } from "../../../shared/contracts";
+import { summarizeSlots } from "../../../shared/slots";
 import AccountControls from "../components/account-controls";
 import AvailabilityForm from "../components/availability-form";
-import {
-  Heading,
-  LoadFeedback,
-  PageButtons,
-  ProfileText,
-} from "../components/client";
+import { LoadFeedback, PageButtons, ProfileText } from "../components/client";
 import { useAvailabilityContext, useBlocks } from "../components/data";
 import { Form } from "../components/form";
-import ProfileCards from "../components/profile-cards";
+import ProfileCards, { ProfileHeader } from "../components/profile-cards";
+import { withdrawalConfirmation } from "../components/profile-consent";
 import ProfileInterests from "../components/profile-interests";
 import { rpc } from "../components/trpc";
 export default function ProfilePage() {
   const state = useAvailabilityContext(),
     d = state.data;
-  const [profileNotice, setProfileNotice] = useState("");
+  const [profileNotice, setProfileNotice] = useState(""),
+    [profileDirty, setProfileDirty] = useState(false),
+    [profileBusy, setProfileBusy] = useState(false),
+    [profileReset, setProfileReset] = useState(0);
   const [availabilityDirty, setAvailabilityDirty] = useState(false),
     [availabilityReset, setAvailabilityReset] = useState(0),
     [availabilityBusy, setAvailabilityBusy] = useState(false);
   return (
     <div className="profile-page">
-      <Heading
-        title="프로필"
-        description="가능 시간과 선택 프로필, 계정 설정을 관리해요."
-      />
+      <ProfileHeader>
+        {d && (
+          <>
+            <span className="break-word">{d.me.email}</span>
+            <br />
+            {d.c.school?.name}
+          </>
+        )}
+      </ProfileHeader>
       <LoadFeedback state={state} />
       {d && (
         <>
-          <div className="profile-account-summary">
-            <p>{d.c.school?.name}</p>
-            <p className="help break-word">{d.me.email}</p>
-          </div>
           <ProfileCards
             cards={[
               {
                 id: "availability",
                 label: "가능 시간",
+                icon: "clock",
+                group: "모임에 쓰는 정보",
+                help: !d.c.term
+                  ? "학기가 설정되면 등록할 수 있어요"
+                  : d.times?.registered
+                    ? summarizeSlots(d.times.slots)
+                    : "함께할 수 있는 시간을 알려 주세요",
+                value: !d.c.term
+                  ? undefined
+                  : d.times?.registered
+                    ? `${d.times.slots.length}개 교시`
+                    : "등록 전",
                 dirty: availabilityDirty,
                 busy: availabilityBusy,
                 onDiscard: () => {
@@ -75,6 +88,16 @@ export default function ProfilePage() {
               {
                 id: "optional-profile",
                 label: "내 정보",
+                icon: "profile",
+                group: "모임에 쓰는 정보",
+                help: "학과, 입학 연도, 관심 주제",
+                value: "선택",
+                dirty: profileDirty,
+                busy: profileBusy,
+                onDiscard: () => {
+                  setProfileDirty(false);
+                  setProfileReset((n) => n + 1);
+                },
                 content: (
                   <section
                     className="detail-section"
@@ -91,12 +114,16 @@ export default function ProfilePage() {
                     </p>
                     <ProfileForm
                       onSaved={() => setProfileNotice("프로필을 저장했어요.")}
+                      dirty={profileDirty}
+                      onDirtyChange={setProfileDirty}
+                      onBusy={setProfileBusy}
                       key={JSON.stringify([
                         d.me.displayName,
                         d.me.department,
                         d.me.entryYear,
                         d.me.interests,
                         d.me.optionalProfileConsent,
+                        profileReset,
                       ])}
                       me={d.me}
                       c={d.c}
@@ -105,8 +132,22 @@ export default function ProfilePage() {
                   </section>
                 ),
               },
-              { id: "blocked-users", label: "차단", content: <Blocks /> },
-              { id: "account", label: "계정", content: <AccountControls /> },
+              {
+                id: "blocked-users",
+                label: "차단",
+                icon: "block",
+                group: "계정과 안전",
+                help: "차단한 사용자를 확인하고 해제해요",
+                content: <Blocks />,
+              },
+              {
+                id: "account",
+                label: "계정",
+                icon: "gear",
+                group: "계정과 안전",
+                help: "로그아웃, 탈퇴",
+                content: <AccountControls />,
+              },
             ]}
           />
         </>
@@ -119,29 +160,26 @@ function ProfileForm({
   c,
   reload,
   onSaved,
+  dirty,
+  onDirtyChange,
+  onBusy,
 }: {
   me: Me;
   c: Config;
   reload: () => void;
   onSaved: () => void;
+  dirty: boolean;
+  onDirtyChange: (dirty: boolean) => void;
+  onBusy: (busy: boolean) => void;
 }) {
   const [consent, setConsent] = useState(me.optionalProfileConsent);
   return (
     <Form
       dirtyGuard
-      confirmation={
-        (!consent && me.displayName) ||
-        me.department ||
-        me.entryYear ||
-        me.interests.length
-          ? {
-              title: "선택 프로필을 삭제할까요?",
-              message:
-                "표시 이름·학과·입학 연도·관심 주제를 모두 삭제합니다. 삭제 후 되돌릴 수 없습니다.",
-              confirmLabel: "선택 정보 삭제·저장",
-            }
-          : null
-      }
+      dirty={dirty}
+      onDirtyChange={onDirtyChange}
+      onBusy={onBusy}
+      confirmation={withdrawalConfirmation(me, consent)}
       successMessage=""
       label="프로필 저장"
       submit={async (f) => {
