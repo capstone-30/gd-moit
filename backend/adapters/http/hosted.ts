@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hostedStageKeys } from "../../../shared/hosted-stages";
 import { requireThat } from "../../kernel/errors";
 import { cursorPage } from "../../kernel/pagination";
 import * as hosted from "../../modules/hosted/api";
@@ -98,10 +99,18 @@ export const projects = {
 };
 export const hostedMeetings = {
   list: authenticated
-    .input(paging.extend({ projectId: z.guid().optional() }))
-    .query(({ ctx, input }) =>
-      hosted.list(ctx.db, ctx.actor, cursorPage(input), input.projectId),
+    .input(
+      paging.extend({
+        projectId: z.guid().optional(),
+        stage: z.enum(hostedStageKeys).optional(),
+      }),
+    )
+    .query(({ ctx, input: { projectId, stage, ...page } }) =>
+      hosted.list(ctx.db, ctx.actor, cursorPage(page), { projectId, stage }),
     ),
+  overview: authenticated.query(({ ctx }) =>
+    hosted.overview(ctx.db, ctx.actor),
+  ),
   detail: authenticated.input(meetingRef).query(async ({ ctx, input }) => {
     const data = await hosted.detail(ctx.db, ctx.actor, input.meetingId);
     return { data };

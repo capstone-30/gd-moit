@@ -1,6 +1,7 @@
 import type { AccountRole } from "./account";
 import type { DocumentRequirements } from "./activity-documents";
 import type { HostedActivityType } from "./hosted-activities";
+import type { HostedStage } from "./hosted-stages";
 import type { MeetingType } from "./meeting-types";
 
 export type HostedMeetingSummary = {
@@ -18,8 +19,27 @@ export type HostedMeetingSummary = {
   isMember: boolean;
   // 담당자에게만 반환한다.
   submittedCount?: number;
+  stage?: HostedStage;
   // 학생에게만 반환한다. 요구된 서류를 본인이 모두 제출했는지 나타낸다.
   documentsSubmitted?: boolean;
+};
+export type HostedProjectSummary = {
+  id: string;
+  title: string;
+  activityType: HostedActivityType;
+  expiresAt: string;
+  meetingCount: number;
+  memberCount: number;
+  missingCount: number;
+  stages: Record<HostedStage, number>;
+};
+export type HostedOverview = {
+  missingCount: number;
+  stages: Record<HostedStage, number>;
+  // 서류 대기와 일정 미정은 안내 공지의 대상이므로 공지 한도까지, 활동 예정은 가까운 일정만 담는다.
+  waiting: HostedMeetingSummary[];
+  unscheduled: HostedMeetingSummary[];
+  upcoming: HostedMeetingSummary[];
 };
 export type SavedAvailability = {
   termId: string;

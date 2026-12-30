@@ -5,6 +5,7 @@ import {
   type HostedActivityType,
   hostedActivities,
 } from "../../../shared/hosted-activities";
+import { noticeMeetingLimit } from "../../../shared/hosted-stages";
 import { type MeetingType, meetingTypes } from "../../../shared/meeting-types";
 import { normalizeEmail } from "../../modules/identity/api";
 import type { WritingRequest } from "../../modules/meetings/api";
@@ -139,7 +140,7 @@ export const hostedNoticeSchema = hostedNoticeContentSchema.extend({
   meetingIds: z
     .array(z.guid())
     .min(1)
-    .max(100)
+    .max(noticeMeetingLimit)
     .transform((ids) => [...new Set(ids)]),
 });
 

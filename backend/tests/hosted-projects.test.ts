@@ -16,37 +16,42 @@ test("프로젝트 상세는 본인 학교·담당자 권한으로 조회하고 
     school_id: "school",
     role: "institution" as const,
   };
-  let calls = 0;
-  const db = {
-    hostedMeetings: {
-      findOwnedProject: async (values: unknown[]) => {
-        calls++;
-        assert.deepEqual(values, ["project", "staff", "school"]);
-        return {
-          rows: [
-            {
-              id: "project",
-              title: "활동",
-              activity_type: "plogging",
-              host_id: "staff",
-            },
-          ],
-        };
-      },
-    },
-  } as unknown as DB;
-  assert.deepEqual(await projectDetail(db, actor, "project"), {
+  const summary = {
     id: "project",
     title: "활동",
     activityType: "plogging",
-  });
+    expiresAt: "2027-03-01T00:00:00Z",
+    meetingCount: 2,
+    memberCount: 6,
+    missingCount: 1,
+    stages: { waiting: 1, unscheduled: 1, upcoming: 0, done: 0 },
+  };
+  let calls = 0;
+  const db = {
+    hostedMeetings: {
+      listOwnedProjects: async (values: unknown[]) => {
+        calls++;
+        assert.deepEqual(values, [
+          "school",
+          "institution",
+          "staff",
+          null,
+          null,
+          1,
+          "project",
+        ]);
+        return { rows: [{ ...summary, cursor_at: "2026-12-01T00:00:00Z" }] };
+      },
+    },
+  } as unknown as DB;
+  assert.deepEqual(await projectDetail(db, actor, "project"), summary);
   await assert.rejects(
     projectDetail(db, { ...actor, role: "student" }, "project"),
     { status: 403 },
   );
   assert.equal(calls, 1);
   const missing = {
-    hostedMeetings: { findOwnedProject: async () => ({ rows: [] }) },
+    hostedMeetings: { listOwnedProjects: async () => ({ rows: [] }) },
   } as unknown as DB;
   await assert.rejects(projectDetail(missing, actor, "project"), {
     status: 404,
@@ -105,7 +110,7 @@ test("제목 수정은 소유권·만료를 확인하고 오래된 제목의 덮
   assert.equal(updates, 2);
 });
 
-test("프로젝트 공지는 대상마다 한 번 권한을 확인하고 전체 검증 후 게시한다", async () => {
+test("프로젝트 공지는 대상 전체의 권한을 한 쿼리로 확인한 후 게시한다", async () => {
   const actor = {
     id: "staff",
     school_id: "school",
@@ -119,12 +124,18 @@ test("프로젝트 공지는 대상마다 한 번 권한을 확인하고 전체 
       listProjectMeetingIds: async () => ({
         rows: [{ id: "first" }, { id: "second" }],
       }),
-      findVisibleMeeting: async ([id]: unknown[]) => {
-        calls.push(String(id));
+      lockNoticeTargets: async (values: unknown[]) => {
+        assert.deepEqual(values, [
+          ["first", "second"],
+          "school",
+          "staff",
+          "project",
+        ]);
+        calls.push("validate");
         return {
-          rows: [
-            { project_id: invalid && id === "second" ? "other" : "project" },
-          ],
+          rows: invalid
+            ? [{ id: "first" }]
+            : [{ id: "first" }, { id: "second" }],
         };
       },
       createNotice: async ([ids]: unknown[]) => {
@@ -148,13 +159,13 @@ test("프로젝트 공지는 대상마다 한 번 권한을 확인하고 전체 
       { id: "n2", meetingId: "second" },
     ],
   });
-  assert.deepEqual(calls, ["first", "second", "publish"]);
+  assert.deepEqual(calls, ["validate", "publish"]);
   calls.length = 0;
   invalid = true;
   await assert.rejects(publishProjectNotice(db, actor, "project", input), {
     status: 404,
   });
-  assert.deepEqual(calls, ["first", "second"]);
+  assert.deepEqual(calls, ["validate"]);
 });
 
 test("공지 수정·삭제는 권한·존재·전체 배포 버전을 확인한 뒤 요구 서류를 갱신한다", async () => {
