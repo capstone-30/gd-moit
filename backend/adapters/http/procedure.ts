@@ -1,5 +1,6 @@
 import "server-only";
-import { initTRPC, type TRPC_ERROR_CODE_KEY, TRPCError } from "@trpc/server";
+import { oo } from "@orpc/openapi";
+import { ORPCError, os, ValidationError } from "@orpc/server";
 import { z } from "zod";
 import { ApiError, messages, requireThat } from "../../kernel/errors";
 import {
@@ -9,6 +10,7 @@ import {
 } from "../../modules/identity/api";
 import type { WritingProvider } from "../../modules/meetings/api";
 import type { DB, Transaction } from "../../transaction";
+import { logError } from "../log";
 import { checkCsrf } from "../security";
 
 const maxBodyBytes = 16384;
@@ -53,49 +55,57 @@ export type Services = {
   deliverDeletions: () => Promise<number>;
   writingProvider?: WritingProvider;
 };
-type Context = Services & {
+export type Context = Services & {
   raw: string;
   req: Request;
   resHeaders: Headers;
   requestId: string;
 };
-export const t = initTRPC.context<Context>().create({
-  errorFormatter({ shape, error, ctx }) {
-    const cause = error.cause instanceof ApiError ? error.cause : undefined;
-    const zodPath =
-      error.cause instanceof z.ZodError ? error.cause.issues[0]?.path : null;
-    const zodRow =
-      zodPath?.[0] === "meetings" && typeof zodPath[1] === "number"
-        ? zodPath[1] + 1
-        : undefined;
-    const appCode =
-      cause?.code ??
-      (error.code === "NOT_FOUND"
+export function rpcError(error: unknown, ctx: Context) {
+  const cause = error instanceof ORPCError ? error.cause : error;
+  const path =
+    cause instanceof ValidationError ? cause.issues[0]?.path : undefined;
+  const row =
+    path?.[0] === "meetings" && typeof path[1] === "number"
+      ? path[1] + 1
+      : undefined;
+  const status =
+    cause instanceof ApiError
+      ? cause.status
+      : error instanceof ORPCError
+        ? error.status
+        : 500;
+  const appCode =
+    cause instanceof ApiError
+      ? cause.code
+      : status === 404
         ? "NOT_FOUND"
-        : error.code === "INTERNAL_SERVER_ERROR"
+        : status >= 500
           ? "INTERNAL_ERROR"
-          : error.code === "UNSUPPORTED_MEDIA_TYPE"
-            ? "UNSUPPORTED_MEDIA_TYPE"
-            : "INVALID_INPUT");
-    return {
-      ...shape,
-      message: messages[appCode] ?? messages.INTERNAL_ERROR,
-      data: {
-        code: shape.data.code,
-        httpStatus: shape.data.httpStatus,
-        appCode,
-        requestId: ctx?.requestId,
-        row: cause?.row ?? zodRow,
-        retryAfter: cause?.retryAfter,
-      },
-    };
-  },
-});
-const codes: Partial<Record<number, TRPC_ERROR_CODE_KEY>> = {
+          : "INVALID_INPUT";
+  const code = codes[status] ?? "INTERNAL_SERVER_ERROR";
+  if (appCode === "INTERNAL_ERROR") logError(appCode, ctx.requestId);
+  const retryAfter = cause instanceof ApiError ? cause.retryAfter : undefined;
+  if (retryAfter) ctx.resHeaders.set("Retry-After", String(retryAfter));
+  return new ORPCError(code, {
+    status,
+    message: messages[appCode] ?? messages.INTERNAL_ERROR,
+    data: {
+      code,
+      httpStatus: status,
+      appCode,
+      requestId: ctx.requestId,
+      row: cause instanceof ApiError ? cause.row : row,
+      retryAfter,
+    },
+  });
+}
+const codes: Partial<Record<number, string>> = {
   400: "BAD_REQUEST",
   401: "UNAUTHORIZED",
   403: "FORBIDDEN",
   404: "NOT_FOUND",
+  405: "METHOD_NOT_SUPPORTED",
   409: "CONFLICT",
   412: "PRECONDITION_FAILED",
   413: "PAYLOAD_TOO_LARGE",
@@ -106,7 +116,7 @@ const codes: Partial<Record<number, TRPC_ERROR_CODE_KEY>> = {
   503: "SERVICE_UNAVAILABLE",
 };
 
-const limits: Record<string, number> = {
+export const limits: Record<string, number> = {
   "meetings.writeDraft": 4096,
   "projects.createMeetings": 32768,
   "projects.publish": 32768,
@@ -114,54 +124,57 @@ const limits: Record<string, number> = {
   "hostedMeetings.publish": 32768,
   "hostedMeetings.submit": 32768,
 };
-export const base = t.procedure.use(async ({ ctx, type, path, next }) => {
-  const mutation = type === "mutation";
-  function run<T>(
-    work: (db: DB, actor: Account | null) => Promise<T>,
-    write = mutation,
-  ) {
-    return ctx.transaction(async (db) => {
-      const actor = await session(db, ctx.raw);
-      if (mutation && !path.startsWith("auth."))
-        requireThat(actor, 401, "UNAUTHENTICATED");
-      if (mutation) checkCsrf(ctx.req, ctx.raw, Boolean(actor));
-      return work(db, actor);
-    }, write);
-  }
-  try {
-    // 변경 요청은 크기를 제한하며 한 번만 읽고 tRPC 입력 검증에 넘긴다.
-    const parsed = mutation ? await body(ctx.req, limits[path]) : undefined;
-    const result = await next({
-      ctx: { run },
-      ...(mutation ? { getRawInput: async () => parsed } : {}),
-    });
-    if (!result.ok) throw result.error;
-    return result;
-  } catch (error) {
-    const cause = error instanceof TRPCError ? error.cause : error;
-    if (!(cause instanceof ApiError)) throw error;
-    if (cause.retryAfter)
-      ctx.resHeaders.set("Retry-After", String(cause.retryAfter));
-    throw new TRPCError({
-      code: codes[cause.status] ?? "INTERNAL_SERVER_ERROR",
-      cause,
-    });
-  }
-});
-export const procedure = base.use(({ ctx, next }) =>
-  ctx.run(async (db, actor) => {
-    const result = await next({ ctx: { db, actor } });
-    if (!result.ok) throw result.error;
-    return result;
-  }),
+export const base = os.$context<Context>().use(
+  oo.spec(
+    async ({ context: ctx, procedure, path, next }) => {
+      const mutation = procedure["~orpc"].route.method !== "GET";
+      requireThat(
+        ctx.req.method === (mutation ? "POST" : "GET"),
+        405,
+        "INVALID_INPUT",
+      );
+      function run<T>(
+        work: (db: DB, actor: Account | null) => Promise<T>,
+        write = mutation,
+      ) {
+        return ctx.transaction(async (db) => {
+          const actor = await session(db, ctx.raw);
+          if (mutation && path[0] !== "auth")
+            requireThat(actor, 401, "UNAUTHENTICATED");
+          if (mutation) checkCsrf(ctx.req, ctx.raw, Boolean(actor));
+          return work(db, actor);
+        }, write);
+      }
+      return next({ context: { run } });
+    },
+    (operation, contract) =>
+      contract["~orpc"].route.method === "GET"
+        ? operation
+        : {
+            ...operation,
+            parameters: [
+              ...(operation.parameters ?? []),
+              {
+                name: "X-CSRF-Token",
+                in: "header",
+                required: true,
+                description: "GET /auth/csrf에서 반환한 csrfToken",
+                schema: { type: "string" },
+              },
+            ],
+          },
+  ),
 );
-export const authenticated = procedure.use(({ ctx, next }) => {
-  const actor = ctx.actor;
+export const procedure = base.use(({ context, next }) =>
+  context.run(async (db, actor) => next({ context: { db, actor } })),
+);
+export const authenticated = procedure.use(({ context, next }) => {
+  const actor = context.actor;
   requireThat(actor, 401, "UNAUTHENTICATED");
-  return next({ ctx: { actor } });
+  return next({ context: { actor } });
 });
-export const student = authenticated.use(({ ctx, next }) => {
-  requireThat(ctx.actor.role === "student", 403, "FORBIDDEN");
+export const student = authenticated.use(({ context, next }) => {
+  requireThat(context.actor.role === "student", 403, "FORBIDDEN");
   return next();
 });
 export const paging = z.strictObject({

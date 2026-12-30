@@ -10,9 +10,9 @@ updates:
       timezone: "Asia/Seoul"
     open-pull-requests-limit: 0
     groups:
-      trpc-tanstack:
+      orpc-tanstack:
         patterns:
-          - "@trpc/*"
+          - "@orpc/*"
           - "@tanstack/*"
       production-minor-patch:
         dependency-type: "production"

@@ -33,7 +33,11 @@ export function schoolDate(timezone: string, now = new Date()) {
     month: "2-digit",
     day: "2-digit",
   }).formatToParts(now);
-  const part = (key: string) => parts.find((p) => p.type === key)!.value;
+  const part = (key: "year" | "month" | "day") => {
+    const value = parts.find((p) => p.type === key)?.value;
+    if (value === undefined) throw new Error(`Missing date part: ${key}`);
+    return value;
+  };
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 

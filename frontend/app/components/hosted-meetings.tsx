@@ -23,8 +23,8 @@ import {
 import { DateSlotFields } from "./date-slot-fields";
 import { Form } from "./form";
 import { HostedActivityPoster } from "./hosted-activity-poster";
+import { RequestError, requestError, rpc } from "./orpc";
 import Popup, { PopupDialog, useFormDialog } from "./popup";
-import { RequestError, requestError, rpc } from "./trpc";
 
 type MeetingRef = { meetingId: string };
 
@@ -104,11 +104,11 @@ type ProjectNotice = Notice & {
 // 대상 모임이 바뀌면 서버는 어느 모임에도 게시하지 않는다.
 // 이때 onTargetsMissing이 대상을 다시 불러오고, 반환한 문구를 오류로 안내한다.
 export async function publishToMeetings(
-  input: Parameters<typeof rpc.hostedMeetings.publish.mutate>[0],
+  input: Parameters<typeof rpc.hostedMeetings.publish>[0],
   onTargetsMissing?: () => Promise<string>,
 ) {
   try {
-    await rpc.hostedMeetings.publish.mutate(input);
+    await rpc.hostedMeetings.publish(input);
   } catch (cause) {
     const error = requestError(cause);
     if (
@@ -134,9 +134,6 @@ export function NoticeForm({
   onConflict,
   onTargetsMissing,
 }: {
-  // 지정하면 프로젝트의 전체 모임에, 없으면 selected의 모임에 게시한다.
-  projectId?: string;
-  initial?: ProjectNotice;
   // 대상 모임의 ID와 이름
   selected: Record<string, string>;
   note?: string;
@@ -147,7 +144,10 @@ export function NoticeForm({
   onDirtyChange: (dirty: boolean) => void;
   onConflict?: () => void;
   onTargetsMissing?: () => Promise<string>;
-}) {
+} & (
+  | { projectId: string; initial?: ProjectNotice }
+  | { projectId?: never; initial?: never }
+)) {
   const [configure, setConfigure] = useState(
     Boolean(initial?.documentRequirements),
   );
@@ -182,8 +182,8 @@ export function NoticeForm({
             : null,
         };
         if (initial) {
-          await rpc.projects.updateNotice.mutate({
-            projectId: projectId!,
+          await rpc.projects.updateNotice({
+            projectId,
             noticeId: initial.id,
             ...content,
             version: initial.version,
@@ -195,7 +195,7 @@ export function NoticeForm({
           };
           if (projectId) {
             try {
-              await rpc.projects.publish.mutate({ projectId, ...body });
+              await rpc.projects.publish({ projectId, ...body });
             } catch (cause) {
               const error = requestError(cause);
               if (
@@ -427,7 +427,7 @@ export function ProjectNotices({
             onBusy={form.onBusy}
             onConflict={state.reload}
             submit={async () => {
-              await rpc.projects.deleteNotice.mutate({
+              await rpc.projects.deleteNotice({
                 projectId,
                 noticeId: currentDeletion.id,
                 expectedVersion: currentDeletion.etag,
@@ -459,19 +459,17 @@ export function ProjectNotices({
 function ScheduleForm({
   action,
   meeting,
-  c,
+  timezone,
+  places,
   reload,
 }: {
   action: MeetingRef;
   meeting: HostedMeeting;
-  c: Config;
+  timezone: string;
+  places: Config["places"];
   reload: () => void;
 }) {
-  const range = dateRange(
-    c.school!.timezone,
-    meeting.term.startsOn,
-    meeting.term.endsOn,
-  );
+  const range = dateRange(timezone, meeting.term.startsOn, meeting.term.endsOn);
   return (
     <section className="detail-section vertical-card">
       <h2>활동일·장소 설정</h2>
@@ -480,7 +478,7 @@ function ScheduleForm({
         label="활동 일정·장소 저장"
         onConflict={reload}
         submit={async (f) => {
-          await rpc.hostedMeetings.schedule.mutate({
+          await rpc.hostedMeetings.schedule({
             ...action,
             date: String(f.get("date")),
             slot: Number(f.get("slot")),
@@ -513,7 +511,7 @@ function ScheduleForm({
           <option value="" disabled>
             장소 선택
           </option>
-          {c.places.map((p) => (
+          {places.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}
             </option>
@@ -708,11 +706,11 @@ export function HostedMeetingDetail({ id }: { id: string }) {
       useQuery({
         queryKey: ["hostedMeetingDetail", id],
         queryFn: async ({ signal }) => {
-          const [m, context] = await Promise.all([
-            rpc.hostedMeetings.detail.query({ meetingId: id }, { signal }),
+          const [m, { me, c }] = await Promise.all([
+            rpc.hostedMeetings.detail({ meetingId: id }, { signal }),
             loadAccountContext(signal),
           ]);
-          return { m: m.data, me: context?.me, c: context?.c };
+          return { m: m.data, me, c };
         },
       }),
     ),
@@ -735,7 +733,7 @@ export function HostedMeetingDetail({ id }: { id: string }) {
             {d.m.projectTitle && <p>프로젝트: {d.m.projectTitle}</p>}
             <p>
               학생 {d.m.memberCount}/{d.m.capacity}명 · 자료 보관 만료:{" "}
-              {formatTimestamp(d.m.expiresAt, d.c?.school?.timezone ?? "UTC")}
+              {formatTimestamp(d.m.expiresAt, d.c.school?.timezone ?? "UTC")}
             </p>
             <p className="help">
               활동 서류는 제출한 본인과 주관 담당자만 확인합니다.
@@ -744,13 +742,13 @@ export function HostedMeetingDetail({ id }: { id: string }) {
             <ReferencePoster type={d.m.activityType} />
           </section>
           <Notices
-            timezone={d.c?.school?.timezone ?? "UTC"}
+            timezone={d.c.school?.timezone ?? "UTC"}
             id={id}
             onRefresh={state.reload}
           />
           <StudentDocuments
             meeting={d.m}
-            c={d.c!}
+            c={d.c}
             me={d.me}
             reload={state.reload}
           />
@@ -777,7 +775,13 @@ function StudentDocuments({
   return (
     <>
       {isStudent && meeting.canSchedule && c.school && (
-        <ScheduleForm action={ref} meeting={meeting} c={c} reload={reload} />
+        <ScheduleForm
+          action={ref}
+          meeting={meeting}
+          timezone={c.school.timezone}
+          places={c.places}
+          reload={reload}
+        />
       )}
       <section className="detail-section vertical-card">
         <h2>활동 서류 제출</h2>
@@ -808,7 +812,7 @@ function StudentDocuments({
               danger
               label="참여 취소·서류 삭제"
               submit={async () => {
-                await rpc.hostedMeetings.leave.mutate(ref);
+                await rpc.hostedMeetings.leave(ref);
                 return "/meetings/manage#hosted";
               }}
             >
@@ -844,7 +848,7 @@ export function DocumentView({
     setPending(true);
     setError("");
     try {
-      const csv = await rpc.hostedMeetings.download.query({
+      const csv = await rpc.hostedMeetings.download({
         meetingId,
         userId,
         kind,
@@ -1005,7 +1009,7 @@ export function ReportForm({
         const { activity, expenses: requiresExpenses } =
           meeting.documentRequirements;
         try {
-          await rpc.hostedMeetings.submit.mutate({
+          await rpc.hostedMeetings.submit({
             ...action,
             content: activity ? String(f.get("content")) : undefined,
             outcome: activity ? String(f.get("outcome")) : undefined,

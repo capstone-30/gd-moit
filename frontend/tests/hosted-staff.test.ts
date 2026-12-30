@@ -13,7 +13,7 @@ import {
   AllHostedMeetings,
   HostedProjectCard,
 } from "../app/components/hosted-projects";
-import { QueryProvider, RequestError } from "../app/components/trpc";
+import { QueryProvider, RequestError } from "../app/components/orpc";
 import { noticeDraft, StaffOverview } from "../app/institutions/home";
 import { NewProjectForm } from "../app/institutions/projects/new/new-project-form";
 
@@ -287,16 +287,18 @@ test("대상 모임이 바뀌어 게시하지 못하면 대상을 다시 불러�
     reloaded += 1;
     return "대상 모임이 바뀌었습니다.";
   };
-  globalThis.fetch = async (url, options) => {
-    if (String(url).includes("auth.csrf"))
-      return Response.json({ result: { data: { csrfToken: "test" } } });
+  globalThis.fetch = async (url) => {
+    if (new URL((url as Request).url).pathname.includes("auth/csrf"))
+      return Response.json({ json: { csrfToken: "test" } });
     if (failure.status === 409)
-      assert.equal(JSON.parse(String(options?.body)).stage, "waiting");
+      assert.equal((await (url as Request).json()).json.stage, "waiting");
     return Response.json(
       {
-        error: {
+        json: {
+          defined: false,
           message: "서버 오류 문구",
-          code: -32004,
+          status: failure.status,
+          code: failure.code,
           data: { httpStatus: failure.status, appCode: failure.code },
         },
       },

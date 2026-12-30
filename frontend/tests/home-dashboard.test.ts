@@ -9,7 +9,7 @@ import {
   HomeWeek,
   weekEvents,
 } from "../app/components/home-dashboard";
-import { RequestError } from "../app/components/trpc";
+import { RequestError } from "../app/components/orpc";
 import { buildWeek, type WeekEvent } from "../app/components/week";
 
 const term = {
@@ -236,32 +236,32 @@ test("홈은 현재 학기 시간만 요청하며 학기가 없으면 조회하�
   const calls: string[] = [];
   let term: { id: string } | null = { id: "current-term" };
   const signal = new AbortController().signal;
-  globalThis.fetch = (async (input, init) => {
-    const path = new URL(String(input), "http://localhost");
+  globalThis.fetch = (async (input) => {
+    const path = new URL((input as Request).url);
     calls.push(path.pathname);
     if (path.pathname.endsWith("byTerm"))
       assert.equal(
-        path.searchParams.get("input"),
-        JSON.stringify({ termId: "current-term" }),
+        path.searchParams.get("data"),
+        JSON.stringify({ json: { termId: "current-term" } }),
       );
-    assert.ok(init?.signal && !init.signal.aborted);
+    assert.ok(!(input as Request).signal.aborted);
     const data = path.pathname.endsWith("/configuration")
       ? { term }
       : path.pathname.endsWith("/me")
         ? { role: "student" }
         : { registered: true, slots: [101] };
-    return new Response(JSON.stringify({ result: { data } }), { status: 200 });
+    return Response.json({ json: data });
   }) as typeof fetch;
   try {
     assert.deepEqual((await loadAvailabilityContext(signal)).times, {
       registered: true,
       slots: [101],
     });
-    assert.ok(calls.includes("/api/trpc/availability.byTerm"));
+    assert.ok(calls.includes("/api/orpc/availability/byTerm"));
     term = null;
     calls.length = 0;
     assert.equal((await loadAvailabilityContext(signal)).times, null);
-    assert.deepEqual(calls.sort(), ["/api/trpc/configuration", "/api/trpc/me"]);
+    assert.deepEqual(calls.sort(), ["/api/orpc/configuration", "/api/orpc/me"]);
   } finally {
     globalThis.fetch = originalFetch;
   }

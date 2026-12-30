@@ -36,18 +36,18 @@ import { groupByState } from "../app/components/managed-meetings";
 import { JoinGuidance, Participant } from "../app/components/meeting";
 import { groupByOverlap } from "../app/components/meeting-list";
 import { navigationLinks } from "../app/components/navigation";
+import {
+  QueryProvider,
+  RequestError,
+  requestError,
+  rpc,
+} from "../app/components/orpc";
 import Popup, { ConfirmDialog } from "../app/components/popup";
 import { withdrawalConfirmation } from "../app/components/profile-consent";
 import { SlotOptions } from "../app/components/slot-options";
 import { Slots } from "../app/components/slots";
 import { isRepeatedClick } from "../app/components/step-flow";
 import { analyzeTimetable } from "../app/components/timetable-image";
-import {
-  QueryProvider,
-  RequestError,
-  requestError,
-  rpc,
-} from "../app/components/trpc";
 import config from "../next.config";
 
 test("모든 경로에 프레임 차단과 주소 보호 정책을 적용한다", () => {
@@ -148,8 +148,8 @@ test("시간표는 폼 제출값·선택 상태·시작과 종료 시간·빈 �
   const slots = Array.from({ length: 5 }, (_, day) =>
     Array.from({ length: 12 }, (_, period) => ({
       slot: (day + 1) * 100 + period + 1,
-      startsAt: String(9 + period).padStart(2, "0") + ":30:00",
-      endsAt: String(10 + period).padStart(2, "0") + ":20:00",
+      startsAt: `${String(9 + period).padStart(2, "0")}:30:00`,
+      endsAt: `${String(10 + period).padStart(2, "0")}:20:00`,
     })),
   ).flat();
   const onSelectedChange = () => {};
@@ -282,22 +282,19 @@ test("변경마다 CSRF를 다시 발급하고 버전과 입력을 전송한다"
   const calls: string[] = [];
   let count = 0;
   globalThis.fetch = async (url, options) => {
-    const path = String(url).split("?")[0];
+    const path = new URL((url as Request).url).pathname;
     calls.push(path);
     assert.equal(options?.cache, "no-store");
     assert.equal(options?.credentials, "same-origin");
-    if (path.endsWith("auth.csrf"))
+    if (path.endsWith("auth/csrf"))
       return Response.json({
-        result: { data: { csrfToken: String(++count) } },
+        json: { csrfToken: String(++count) },
       });
-    assert.equal(options?.method, "POST");
-    assert.equal(
-      new Headers(options?.headers).get("x-csrf-token"),
-      String(count),
-    );
-    if (path.endsWith("meetings.confirm"))
-      assert.deepEqual(JSON.parse(String(options?.body)), input);
-    return Response.json({ result: { data: {} } });
+    assert.equal((url as Request).method, "POST");
+    assert.equal((url as Request).headers.get("x-csrf-token"), String(count));
+    if (path.endsWith("meetings/confirm"))
+      assert.deepEqual((await (url as Request).json()).json, input);
+    return Response.json({ json: {} });
   };
   const input = {
     meetingId: "m",
@@ -306,13 +303,13 @@ test("변경마다 CSRF를 다시 발급하고 버전과 입력을 전송한다"
     expectedVersion: "v1",
   };
   try {
-    await rpc.meetings.confirm.mutate(input);
-    await rpc.account.delete.mutate();
+    await rpc.meetings.confirm(input);
+    await rpc.account.delete();
     assert.deepEqual(calls, [
-      "/api/trpc/auth.csrf",
-      "/api/trpc/meetings.confirm",
-      "/api/trpc/auth.csrf",
-      "/api/trpc/account.delete",
+      "/api/orpc/auth/csrf",
+      "/api/orpc/meetings/confirm",
+      "/api/orpc/auth/csrf",
+      "/api/orpc/account/delete",
     ]);
   } finally {
     globalThis.fetch = original;
@@ -325,8 +322,10 @@ test("인증 실패 시 변경을 중단하고 재시도 시간과 행 번호를
     calls++;
     return Response.json(
       {
-        error: {
-          code: -32029,
+        json: {
+          defined: false,
+          status: 429,
+          code: "TOO_MANY_REQUESTS",
           message: "제한",
           data: {
             appCode: "RATE_LIMITED",
@@ -340,7 +339,7 @@ test("인증 실패 시 변경을 중단하고 재시도 시간과 행 번호를
     );
   };
   try {
-    await assert.rejects(rpc.account.update.mutate({}), (e) => {
+    await assert.rejects(rpc.account.update({}), (e) => {
       const error = requestError(e);
       assert.ok(error instanceof RequestError);
       assert.equal(error.retryAfter, 13);
@@ -809,20 +808,17 @@ test("시간표 이미지 분석은 시간표가 아니거나 수업 블록이 �
   assert.equal(analyzeTimetable(plain, slots, "hour").ok, false);
 });
 
-test("tRPC 목록은 커서 예약 문자를 보존한다", async () => {
+test("oRPC 목록은 커서 예약 문자를 보존한다", async () => {
   const original = globalThis.fetch;
   const cursor = "a+/= ?#%";
   globalThis.fetch = async (url) => {
-    assert.deepEqual(
-      JSON.parse(
-        new URL(String(url), "http://localhost").searchParams.get("input")!,
-      ),
-      { cursor },
-    );
-    return Response.json({ result: { data: { data: [], nextCursor: null } } });
+    const data = new URL((url as Request).url).searchParams.get("data");
+    assert.ok(data);
+    assert.deepEqual(JSON.parse(data), { json: { cursor } });
+    return Response.json({ json: { data: [], nextCursor: null } });
   };
   try {
-    await rpc.projects.list.query({ cursor });
+    await rpc.projects.list({ cursor });
   } finally {
     globalThis.fetch = original;
   }
@@ -862,8 +858,9 @@ test("팝업은 접근 가능한 제목·열기·닫기 버튼을 제공하고 �
     html,
     /<button[^>]*aria-haspopup="dialog"[^>]*>모임 신고<\/button>/,
   );
-  assert.match(html, /<dialog[^>]*aria-labelledby="([^"]+)"/);
-  const titleId = html.match(/aria-labelledby="([^"]+)"/)![1];
+  const dialogLabel = html.match(/<dialog[^>]*aria-labelledby="([^"]+)"/);
+  assert.ok(dialogLabel);
+  const titleId = dialogLabel[1];
   assert.ok(html.includes(`<h2 id="${titleId}">모임 신고</h2>`));
   assert.match(html, />닫기<\/button>/);
   assert.match(html, /신고 내용/);
@@ -971,21 +968,20 @@ test("공통 계정 조회는 설정·계정을 병렬 요청하고 취소 신�
   const config = new Promise<Response>((resolve) => {
     resolveConfig = resolve;
   });
-  globalThis.fetch = async (url, options) => {
-    calls.push(String(url));
-    assert.ok(options?.signal && !options.signal.aborted);
-    if (String(url).endsWith("/configuration")) return config;
+  globalThis.fetch = async (url) => {
+    calls.push(new URL((url as Request).url).pathname);
+    assert.ok(!(url as Request).signal.aborted);
+    if (new URL((url as Request).url).pathname.endsWith("/configuration"))
+      return config;
     return Response.json({
-      result: { data: { id: "student", role: "student" } },
+      json: { id: "student", role: "student" },
     });
   };
   try {
     const pending = loadAccountContext(controller.signal);
     await new Promise<void>((resolve) => setImmediate(resolve));
-    assert.deepEqual(calls, ["/api/trpc/configuration", "/api/trpc/me"]);
-    resolveConfig(
-      Response.json({ result: { data: { school: null, term: null } } }),
-    );
+    assert.deepEqual(calls, ["/api/orpc/configuration", "/api/orpc/me"]);
+    resolveConfig(Response.json({ json: { school: null, term: null } }));
     assert.deepEqual(await pending, {
       c: { school: null, term: null },
       me: { id: "student", role: "student" },
@@ -1134,7 +1130,7 @@ test("로그인 복귀는 역할에 맞는 내부 화면만 허용한다", async
     "/meetings/%2e%2e/login",
     "/meetings\n",
     "/login",
-    "/api/trpc/me",
+    "/api/orpc/me",
     "/institutions",
     "/meetings/manage/../../institutions",
   ])
@@ -1298,15 +1294,17 @@ test("차선 가능 시간표·유형별 추천 후보·시간표 클릭 연동�
   assert.match(hostProposalHtml, /제안하면 개설자는 자동 수락되며/);
 });
 
-test("tRPC 세션 오류는 로그인 안내에 사용하는 RequestError로 변환한다", async () => {
+test("oRPC 세션 오류는 로그인 안내에 사용하는 RequestError로 변환한다", async () => {
   const original = globalThis.fetch;
   globalThis.fetch = async (url) =>
-    String(url).endsWith("/me")
+    new URL((url as Request).url).pathname.endsWith("/me")
       ? Response.json(
           {
-            error: {
+            json: {
+              defined: false,
               message: "로그인이 필요합니다.",
-              code: -32001,
+              status: 401,
+              code: "UNAUTHORIZED",
               data: {
                 code: "UNAUTHORIZED",
                 httpStatus: 401,
@@ -1316,7 +1314,7 @@ test("tRPC 세션 오류는 로그인 안내에 사용하는 RequestError로 변
           },
           { status: 401 },
         )
-      : Response.json({ result: { data: { term: null } } });
+      : Response.json({ json: { term: null } });
   try {
     await assert.rejects(
       loadAccountContext(new AbortController().signal),
@@ -1334,11 +1332,11 @@ test("tRPC 세션 오류는 로그인 안내에 사용하는 RequestError로 변
   }
 });
 
-test("계정 화면을 떠나면 진행 중인 두 tRPC 요청을 모두 취소한다", async () => {
+test("계정 화면을 떠나면 진행 중인 두 oRPC 요청을 모두 취소한다", async () => {
   const original = globalThis.fetch;
   const signals: AbortSignal[] = [];
-  globalThis.fetch = async (_, init) => {
-    const signal = init?.signal;
+  globalThis.fetch = async (request) => {
+    const signal = (request as Request).signal;
     assert.ok(signal);
     signals.push(signal);
     return new Promise<Response>((_, reject) =>

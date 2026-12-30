@@ -3,8 +3,9 @@ import type { HostedMeetingSummary } from "../../../shared/contracts";
 import { type HostedStage, hostedStages } from "../../../shared/hosted-stages";
 import { shortScheduleLabel, weekdayName } from "./calendar";
 import { CapacityDots } from "./client";
+import { ActivityThumbnail } from "./hosted-activity-poster";
 import { IconTile } from "./icons";
-import { ActivityThumbnail, ListRow } from "./list-rows";
+import { ListRow } from "./list-rows";
 
 export const hostedMeetingPath = (id: string) => `/institutions/meetings/${id}`;
 

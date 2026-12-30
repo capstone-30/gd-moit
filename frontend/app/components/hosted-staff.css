@@ -94,6 +94,9 @@
   flex-direction: row;
   align-items: center;
 }
+.submission-panel-actions .button {
+  padding-inline: var(--space-sm);
+}
 .project-list .page-heading > .button {
   width: auto;
   align-self: center;
@@ -222,6 +225,11 @@
 .project-heading {
   flex-wrap: nowrap;
 }
+.staff-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
 .project-heading > div:not(.management-actions) {
   flex: 1;
   min-width: 0;
@@ -309,6 +317,21 @@
 .meeting-table [data-selected] button {
   color: var(--color-accent);
 }
+.submission-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.submission-panel > .submission-summary {
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.document-badges .badge {
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
 .meeting-table [data-selected] .badge {
   background: var(--color-surface);
 }
@@ -316,13 +339,6 @@
   .meeting-table tbody tr:not([data-selected]):hover > * {
     background: var(--color-surface-inset);
   }
-}
-.submission-summary {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
 }
 .submission-summary .capacity-dots i {
   width: 10px;
@@ -361,26 +377,15 @@
   border-top: 1px solid var(--color-rule);
   font-size: 0.9375rem;
 }
-.submission-panel > .submission-summary {
-  font-size: 0.9375rem;
-  font-weight: 700;
-}
 .document-badges {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
-.document-badges .badge {
-  font-size: 0.8125rem;
-  white-space: nowrap;
-}
 .submission-panel-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-sm);
-}
-.submission-panel-actions .button {
-  padding-inline: var(--space-sm);
 }
 .submission-panel-actions button.button:not(.primary) {
   border-color: var(--color-paper-2);
@@ -455,11 +460,6 @@
   margin: 0;
   padding: var(--space-sm) 12px 12px;
   font-size: 0.9375rem;
-}
-.staff-facts > div {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-md);
 }
 .staff-facts dt {
   flex-shrink: 0;

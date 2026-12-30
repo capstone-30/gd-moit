@@ -8,7 +8,7 @@ import {
 import { CapacityDots } from "../../components/client";
 import { IconTile } from "../../components/icons";
 import { Choice, StepFlow, StepTextField } from "../../components/step-flow";
-import { rpc } from "../../components/trpc";
+import { rpc } from "../../components/orpc";
 
 const typeDescriptions: Record<MeetingType, string> = {
   study: "모여서 각자 공부해요",
@@ -42,7 +42,7 @@ export default function NewMeetingForm({
       dirty={dirty}
       onDirtyChange={setDirty}
       submit={async () => {
-        const { data } = await rpc.meetings.create.mutate({
+        const { data } = await rpc.meetings.create({
           termId,
           topic,
           type,

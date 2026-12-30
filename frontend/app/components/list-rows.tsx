@@ -3,14 +3,11 @@ import type {
   HostedMeetingSummary,
   MeetingSummary,
 } from "../../../shared/contracts";
-import {
-  type HostedActivityType,
-  hostedActivities,
-} from "../../../shared/hosted-activities";
 import { meetingTypes } from "../../../shared/meeting-types";
 import AppLink from "./app-link";
 import { scheduleLabel } from "./calendar";
 import { CapacityDots } from "./client";
+import { ActivityThumbnail } from "./hosted-activity-poster";
 import { Icon, IconTile } from "./icons";
 
 export function ListPanel({
@@ -156,22 +153,6 @@ export function MeetingRow({
   );
 }
 
-export function ActivityThumbnail({ type }: { type?: HostedActivityType }) {
-  const preview = type && hostedActivities[type].preview;
-  return preview ? (
-    <img
-      className="row-poster"
-      src={preview.small}
-      alt=""
-      width={48}
-      height={60}
-      loading="lazy"
-      decoding="async"
-    />
-  ) : (
-    <IconTile name="campus" />
-  );
-}
 function submissionLabel(m: HostedMeetingSummary) {
   const required = m.documentRequirements;
   if (!required?.activity && !required?.expenses) return null;

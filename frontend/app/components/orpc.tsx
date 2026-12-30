@@ -1,34 +1,36 @@
 "use client";
+import { createORPCClient, ORPCError } from "@orpc/client";
+import { RPCLink } from "@orpc/client/fetch";
+import type { RouterClient } from "@orpc/server";
+import { createTanstackQueryUtils } from "@orpc/tanstack-query";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createTRPCClient, httpLink, isTRPCClientError } from "@trpc/client";
-import { createTRPCContext } from "@trpc/tanstack-react-query";
 import { type ReactNode, useState } from "react";
-import type { AppRouter } from "../../../backend/adapters/http/trpc";
+import type { AppRouter } from "../../../backend/adapters/http/orpc";
 
-export const rpc = createTRPCClient<AppRouter>({
-  links: [
-    httpLink({
-      url: "/api/trpc",
-      async headers({ op }): Promise<Record<string, string>> {
-        if (op.type !== "mutation") return {};
-        const { csrfToken } = await rpc.auth.csrf.query(undefined, {
-          signal: op.signal ?? undefined,
+import { rpcPrefix, rpcQueries } from "../../../shared/rpc";
+
+export const rpc: RouterClient<AppRouter> = createORPCClient(
+  new RPCLink({
+    url: () =>
+      new URL(rpcPrefix, globalThis.location?.origin ?? "http://localhost"),
+    method: (_, path) => (rpcQueries.has(path.join(".")) ? "GET" : "POST"),
+    maxUrlLength: Infinity,
+    async fetch(request, init) {
+      if (request.method === "POST") {
+        const { csrfToken } = await rpc.auth.csrf(undefined, {
+          signal: request.signal,
         });
-        return { "X-CSRF-Token": csrfToken };
-      },
-      fetch: (url, options) =>
-        fetch(url, {
-          ...options,
-          cache: "no-store",
-          credentials: "same-origin",
-        }),
-    }),
-  ],
-});
-const { TRPCProvider, useTRPC } = createTRPCContext<AppRouter>();
-
-export { useTRPC };
-
+        request.headers.set("X-CSRF-Token", csrfToken);
+      }
+      return fetch(request, {
+        ...init,
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+    },
+  }),
+);
+export const orpc = createTanstackQueryUtils(rpc);
 export function QueryProvider({ children }: { children: ReactNode }) {
   const [client] = useState(
     () =>
@@ -46,13 +48,7 @@ export function QueryProvider({ children }: { children: ReactNode }) {
         },
       }),
   );
-  return (
-    <QueryClientProvider client={client}>
-      <TRPCProvider trpcClient={rpc} queryClient={client}>
-        {children}
-      </TRPCProvider>
-    </QueryClientProvider>
-  );
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
 export class RequestError extends Error {
@@ -69,10 +65,10 @@ export class RequestError extends Error {
 
 export function requestError(error: unknown) {
   if (error instanceof RequestError) return error;
-  if (isTRPCClientError<AppRouter>(error) && error.data)
+  if (error instanceof ORPCError && error.data)
     return new RequestError(
       error.message,
-      error.data.httpStatus,
+      error.status,
       error.data.appCode,
       error.data.retryAfter,
       error.data.row,

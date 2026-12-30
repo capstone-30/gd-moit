@@ -23,10 +23,12 @@
     "db:restore-deletions": "node --env-file-if-exists=frontend/.env.local --conditions=react-server --import tsx backend/scripts/restore-deletions.ts"
   },
   "dependencies": {
+    "@orpc/client": "1.17.4",
+    "@orpc/openapi": "1.17.4",
+    "@orpc/server": "1.17.4",
+    "@orpc/tanstack-query": "1.17.4",
+    "@orpc/zod": "1.17.4",
     "@tanstack/react-query": "^5.108.9",
-    "@trpc/client": "11.37.1",
-    "@trpc/server": "11.37.1",
-    "@trpc/tanstack-react-query": "11.37.1",
     "next": "^16.5.3",
     "nodemailer": "^10.1.7",
     "pg": "^8.23.1",

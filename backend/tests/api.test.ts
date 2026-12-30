@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
+import { GET as legacyHealth } from "../../frontend/app/api/trpc/configuration/route";
 import type { AccountRole } from "../../shared/account";
 import { pool } from "../adapters/db";
 import { repositories } from "../adapters/repositories";
@@ -30,7 +31,8 @@ const mailDir = enabled
   : undefined;
 process.env.AUTH_SECRET =
   "integration-secret-longer-than-thirty-two-characters";
-process.env.APP_ORIGIN = "http://localhost:3000";
+const origin = "http://localhost:3000";
+process.env.APP_ORIGIN = origin;
 if (mailDir) process.env.TEST_MAIL_DIR = mailDir;
 process.env.DELETION_DELIVERY_URL = "http://127.0.0.1:1/deletions";
 process.env.DELETION_DELIVERY_TOKEN = "synthetic-test-token";
@@ -53,24 +55,28 @@ async function request(
   input?: unknown,
   headers: Record<string, string> = {},
 ) {
-  const url = new URL(path, "http://localhost:3000/api/trpc/");
+  const url = new URL(
+    path.replaceAll(".", "/"),
+    "http://localhost:3000/api/orpc/",
+  );
   const mutation = method === "POST";
   if (!mutation && input !== undefined)
-    url.searchParams.set("input", JSON.stringify(input));
+    url.searchParams.set("data", JSON.stringify({ json: input }));
   const response = await handle(
     new Request(url, {
       method,
       headers: {
         cookie: `moit_session=${user.raw}`,
-        origin: process.env.APP_ORIGIN!,
+        origin,
         "x-csrf-token": csrfFor(user.raw),
         "content-type": "application/json",
         ...headers,
       },
-      body: mutation ? JSON.stringify(input) : undefined,
+      body: mutation ? JSON.stringify({ json: input }) : undefined,
     }),
   );
-  const { result, error } = await response.json();
+  const { json } = await response.json();
+  const error = response.ok ? undefined : json;
   assert.equal(response.headers.get("cache-control"), "no-store");
   if (error) {
     assert.ok(error.data.requestId);
@@ -80,7 +86,7 @@ async function request(
   }
   return {
     status: response.status,
-    body: result?.data,
+    body: response.ok ? json : undefined,
     error: error?.data,
     headers: response.headers,
   };
@@ -207,9 +213,10 @@ async function fixture() {
     );
   }
 }
-test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
+test("실제 PostgreSQL oRPC 계약·동시성·삭제", {
   skip: !enabled,
 }, async (t) => {
+  assert.ok(mailDir);
   try {
     await t.test(
       "삭제가 연쇄되는 외래 키는 모두 인덱스로 찾을 수 있다",
@@ -225,7 +232,7 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
     );
     await fixture();
     await t.test(
-      "tRPC는 공개 설정·본인 계정·역할 제한·서명된 커서를 검증한다",
+      "oRPC는 공개 설정·본인 계정·역할 제한·서명된 커서를 검증한다",
       async () => {
         const student = users[0],
           staff = users[5];
@@ -234,6 +241,11 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
         ]);
         const guest = { ...student, raw: "" };
         const config = await query("configuration", undefined, guest);
+        const health = await legacyHealth(
+          new Request(`${origin}/api/trpc/configuration`),
+        );
+        assert.equal(health.status, 200);
+        assert.deepEqual(await health.json(), { json: config });
         assert.equal(config.school.id, school);
         assert.equal(config.term.id, term);
         assert.equal(config.places[0].id, place);
@@ -2482,7 +2494,9 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
           ),
         );
         assert.deepEqual(race.map((r) => r.status).sort(), [200, 412]);
-        const scheduled = race.find((r) => r.status === 200)!.body;
+        const success = race.find((r) => r.status === 200);
+        assert.ok(success);
+        const scheduled = success.body;
         assert.equal(scheduled.date, today);
         Object.assign(summary, {
           date: today,
@@ -2526,6 +2540,13 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
           ).status,
           403,
         );
+        const incomplete = await mutate("hostedMeetings.submit", student, {
+          meetingId: id,
+          content: documents.content,
+          expenses: [],
+        });
+        assert.equal(incomplete.status, 400);
+        assert.equal(incomplete.error.appCode, "INVALID_INPUT");
         const submitted = await mutate("hostedMeetings.submit", student, {
           meetingId: id,
           ...documents,
@@ -4560,7 +4581,11 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
         };
         const summaries = await matchesDetail();
         assert.deepEqual(
-          ids.filter((id) => summaries.get(id)!.canJoin),
+          ids.filter((id) => {
+            const summary = summaries.get(id);
+            assert.ok(summary);
+            return summary.canJoin;
+          }),
           [open, apart, mixed],
         );
         const first = await query(
@@ -4815,10 +4840,12 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
       "OTP 오입력 5회 폐기·동시 검증 1회·주소 제한·사전 인증 CSRF",
       async () => {
         const csrf = await handle(
-          new Request("http://localhost:3000/api/trpc/auth.csrf"),
+          new Request("http://localhost:3000/api/orpc/auth/csrf"),
         );
-        const csrfBody = (await csrf.json()).result.data,
-          preCookie = csrf.headers.get("set-cookie")!.split(";")[0];
+        const csrfBody = (await csrf.json()).json;
+        const cookieHeader = csrf.headers.get("set-cookie");
+        assert.ok(cookieHeader);
+        const preCookie = cookieHeader.split(";")[0];
         function pre(path: string, body: unknown) {
           return mutate(path, { raw: "" }, body, {
             cookie: preCookie,
@@ -4833,7 +4860,7 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
         assert.equal(issued.body.demoCode, undefined);
         const id = issued.body.challengeId,
           mail = JSON.parse(
-            await readFile(join(mailDir!, `${id}.json`), "utf8"),
+            await readFile(join(mailDir, `${id}.json`), "utf8"),
           );
         const limited = await pre("auth.issueOtp", {
           email: "fresh@school.example",
@@ -4855,10 +4882,9 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
           pre("auth.login", body),
         ]);
         assert.deepEqual(attempts.map((r) => r.status).sort(), [200, 401]);
-        assert.equal(
-          attempts.find((r) => r.status === 200)!.body.user.role,
-          "student",
-        );
+        const success = attempts.find((r) => r.status === 200);
+        assert.ok(success);
+        assert.equal(success.body.user.role, "student");
         await pool.query(
           "INSERT INTO school_domains(domain,school_id) VALUES('former.example',$1)",
           [school],
@@ -4869,7 +4895,7 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
         assert.equal(former.status, 200);
         const challengeId = former.body.challengeId;
         const { code } = JSON.parse(
-          await readFile(join(mailDir!, `${challengeId}.json`), "utf8"),
+          await readFile(join(mailDir, `${challengeId}.json`), "utf8"),
         );
         await pool.query(
           "DELETE FROM school_domains WHERE domain='former.example'",
@@ -4896,7 +4922,7 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
         assert.equal(staffOtp.status, 200);
         const staffMail = JSON.parse(
           await readFile(
-            join(mailDir!, `${staffOtp.body.challengeId}.json`),
+            join(mailDir, `${staffOtp.body.challengeId}.json`),
             "utf8",
           ),
         );
@@ -4919,7 +4945,7 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
         });
         const wrongId = bad.body.challengeId,
           wrongMail = JSON.parse(
-            await readFile(join(mailDir!, `${wrongId}.json`), "utf8"),
+            await readFile(join(mailDir, `${wrongId}.json`), "utf8"),
           );
         for (let i = 0; i < 5; i++) {
           const failure = await pre("auth.login", {
@@ -5151,7 +5177,7 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
           users[1].id,
           randomUUID(),
         ];
-        const file = join(mailDir!, "restore-deletions.json");
+        const file = join(mailDir, "restore-deletions.json");
         await writeFile(
           file,
           JSON.stringify(ids.map((entityId) => ({ entityId }))),
@@ -5257,7 +5283,7 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
     try {
       await pool.end();
     } finally {
-      await rm(mailDir!, { recursive: true, force: true });
+      await rm(mailDir, { recursive: true, force: true });
     }
   }
 });

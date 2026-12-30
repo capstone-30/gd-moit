@@ -8,9 +8,11 @@
 
 ### 핵심 기능
 
-학생은 모임 일정을 조율하고, 대학 담당자는 주관 모임의 공지와 제출 서류를 관리합니다.
+- 학생은 학교 이메일을 인증하고 같은 학교에서 공부나 식사를 함께할 소규모 모임을 엽니다.
+- 참여자는 가능한 시간을 비교하고 대안 일정을 제안한 뒤 함께 확정합니다.
+- 대학 담당자는 주관 모임에 공지를 보내고 학생이 제출한 활동 보고서와 활동비 내역을 확인합니다.
 
-![모잇 핵심 기능](docs/features/assets/key-features.svg)
+[상세 요구사항](docs/features/README.md)
 
 ### 주요 화면
 
@@ -23,11 +25,11 @@
 
 ## 기술 스택
 
-Next.js App Router · TypeScript · tRPC · TanStack Query · Zod · PostgreSQL · SMTP. [의존성](package.json)
+Next.js App Router · TypeScript · oRPC · TanStack Query · Zod · PostgreSQL · SMTP. [의존성](package.json)
 
 ### 아키텍처
 
-Next.js에서 화면과 API를 제공하며, 이메일 인증에는 SMTP를 사용합니다. [기술 구조](docs/architecture/overview.md) · [구조도](docs/architecture/assets/architecture.svg)
+Next.js에서 화면과 API를 제공하며, 이메일 인증에는 SMTP를 사용합니다. [기술 구조](docs/architecture/overview.md)
 
 ## 시작하기
 
@@ -85,4 +87,4 @@ pnpm test && pnpm run build
 [프로젝트 문서 목차](docs/README.md)에서 설계, 개발과 검증, 기능, API, 설계 결정, 운영 자료를 찾을 수 있다.
 <!-- doc-standard:end -->
 
-[작업 지침](AGENTS.md) · [일반 개발 환경](docs/development/setup.md) · [API 호출](docs/api/README.md#trpc-절차) · [운영](docs/operations/README.md) · [출시 전 점검](docs/architecture/overview.md#남은-작업과-리스크)
+[작업 지침](AGENTS.md) · [일반 개발 환경](docs/development/setup.md) · [API 호출](docs/api/README.md#orpc-절차) · [운영](docs/operations/README.md) · [출시 전 점검](docs/architecture/overview.md#남은-작업과-리스크)

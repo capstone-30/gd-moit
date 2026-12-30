@@ -162,37 +162,19 @@ const expenseSchema = z.strictObject({
 
 export const activityDocumentsSchema = z
   .strictObject({
-    content: z.string().optional(),
-    outcome: z.string().optional(),
-    expenses: z.array(expenseSchema).max(20).optional(),
+    content: textSchema(5000).optional(),
+    outcome: textSchema(2000).optional(),
+    expenses: z
+      .array(expenseSchema)
+      .max(20)
+      .refine(
+        (items) =>
+          items.reduce((sum, item) => sum + item.amount, 0) <= 100_000_000,
+      )
+      .optional(),
   })
-  .transform((v, ctx) => {
-    const activity = v.content !== undefined || v.outcome !== undefined;
-    if (!activity && v.expenses === undefined) {
-      ctx.addIssue({ code: "custom" });
-      return z.NEVER;
-    }
-    let content: string | undefined;
-    let outcome: string | undefined;
-    if (activity) {
-      const c = textSchema(5000).safeParse(v.content);
-      const o = textSchema(2000).safeParse(v.outcome);
-      if (!c.success || !o.success) {
-        ctx.addIssue({ code: "custom" });
-        return z.NEVER;
-      }
-      content = c.data;
-      outcome = o.data;
-    }
-    if (
-      v.expenses &&
-      v.expenses.reduce((n, e) => n + e.amount, 0) > 100_000_000
-    ) {
-      ctx.addIssue({ code: "custom" });
-      return z.NEVER;
-    }
-    return {
-      ...(activity ? { content: content!, outcome: outcome! } : {}),
-      ...(v.expenses !== undefined ? { expenses: v.expenses } : {}),
-    };
-  });
+  .refine(({ content, outcome, expenses }) =>
+    content === undefined
+      ? outcome === undefined && expenses !== undefined
+      : outcome !== undefined,
+  );

@@ -1,6 +1,30 @@
 import type { PoolClient } from "pg";
 import type { MeetingSummaryRow } from "../domain/meetings";
 
+type MemberRow = {
+  user_id: string;
+  department: string | null;
+  entry_year: number | null;
+  interests: string[];
+  member_no: number;
+  slots: number[];
+};
+type ProposalRow = {
+  id: string;
+  meeting_id: string;
+  proposed_date: string;
+  proposed_slot: number;
+  status: string;
+};
+type CommentRow = {
+  id: string;
+  meeting_id: string;
+  author_id: string;
+  author_member_no: number;
+  body: string;
+  created_at: Date;
+};
+
 type MeetingListRow = MeetingSummaryRow & {
   member_count: number;
   is_member: boolean;
@@ -20,7 +44,7 @@ export function repositories(client: Pick<PoolClient, "query">) {
           values,
         ),
       listMembers: (values: unknown[]) =>
-        client.query(
+        client.query<MemberRow>(
           `SELECT u.id AS user_id,u.department,u.entry_year,u.interests,mm.member_no,
     coalesce(a.slots,'{}'::smallint[]) AS slots
     FROM meeting_members mm JOIN users u ON u.id=mm.user_id JOIN meetings m ON m.id=mm.meeting_id
@@ -39,7 +63,7 @@ export function repositories(client: Pick<PoolClient, "query">) {
           values,
         ),
       findMyAvailability: (values: unknown[]) =>
-        client.query(
+        client.query<{ slots: number[] }>(
           `SELECT a.slots FROM availability a JOIN terms t ON t.id=a.term_id JOIN schools s ON s.id=t.school_id
     WHERE a.user_id=$1 AND a.term_id=$2 AND now()<(t.ends_on+30)::timestamp AT TIME ZONE s.timezone`,
           values,
@@ -51,12 +75,12 @@ export function repositories(client: Pick<PoolClient, "query">) {
           values,
         ),
       listAcceptances: (values: unknown[]) =>
-        client.query(
+        client.query<{ user_id: string; member_no: number }>(
           `SELECT a.user_id,mm.member_no FROM proposal_acceptances a JOIN meeting_members mm ON mm.user_id=a.user_id AND mm.meeting_id=$2 WHERE a.proposal_id=$1 ORDER BY mm.member_no`,
           values,
         ),
       findPendingProposal: (values: unknown[]) =>
-        client.query(
+        client.query<ProposalRow>(
           "SELECT * FROM proposals WHERE meeting_id=$1 AND status='pending'",
           values,
         ),
@@ -105,7 +129,7 @@ export function repositories(client: Pick<PoolClient, "query">) {
           values,
         ),
       createProposal: (values: unknown[]) =>
-        client.query(
+        client.query<ProposalRow>(
           "INSERT INTO proposals(meeting_id,proposed_date,proposed_slot) VALUES($1,$2,$3) RETURNING *",
           values,
         ),
@@ -115,7 +139,7 @@ export function repositories(client: Pick<PoolClient, "query">) {
           values,
         ),
       findProposal: (values: unknown[]) =>
-        client.query(
+        client.query<ProposalRow>(
           "SELECT * FROM proposals WHERE id=$1 AND meeting_id=$2",
           values,
         ),
@@ -142,12 +166,12 @@ export function repositories(client: Pick<PoolClient, "query">) {
           values,
         ),
       createComment: (values: unknown[]) =>
-        client.query(
+        client.query<CommentRow>(
           "INSERT INTO comments(meeting_id,author_id,author_member_no,body) VALUES($1,$2,$3,$4) RETURNING *",
           values,
         ),
       findComment: (values: unknown[]) =>
-        client.query(
+        client.query<CommentRow>(
           "SELECT * FROM comments WHERE meeting_id=$1 AND id=$2",
           values,
         ),
@@ -188,7 +212,7 @@ export function repositories(client: Pick<PoolClient, "query">) {
           values,
         ),
       listComments: (values: unknown[]) =>
-        client.query(
+        client.query<CommentRow & { cursor_at: string }>(
           `SELECT *,to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at FROM comments WHERE meeting_id=$1 AND ($2::timestamptz IS NULL OR (created_at,id)>($2::timestamptz,$3::uuid)) ORDER BY created_at,id LIMIT $4`,
           values,
         ),

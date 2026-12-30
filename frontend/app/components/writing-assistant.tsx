@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Form } from "./form";
-import { rpc } from "./trpc";
+import { rpc } from "./orpc";
 
 type MeetingRef = { meetingId: string };
 
@@ -72,7 +72,7 @@ function WritingForm({
                 nextStep: String(form.get("nextStep")),
               }
             : undefined;
-          const data = await rpc.meetings.writeDraft.mutate({
+          const data = await rpc.meetings.writeDraft({
             ...action,
             request: notes
               ? { kind: "reflection", acknowledged, notes }

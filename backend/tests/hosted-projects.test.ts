@@ -20,7 +20,7 @@ test("프로젝트 상세는 본인 학교·담당자 권한으로 조회하고 
     id: "project",
     title: "활동",
     activityType: "plogging",
-    expiresAt: "2027-03-01T00:00:00Z",
+    expiresAt: "2027-03-01T00:00:00.000Z",
     meetingCount: 2,
     memberCount: 6,
     missingCount: 1,
@@ -40,7 +40,15 @@ test("프로젝트 상세는 본인 학교·담당자 권한으로 조회하고 
           1,
           "project",
         ]);
-        return { rows: [{ ...summary, cursor_at: "2026-12-01T00:00:00Z" }] };
+        return {
+          rows: [
+            {
+              ...summary,
+              expiresAt: new Date(summary.expiresAt),
+              cursor_at: "2026-12-01T00:00:00Z",
+            },
+          ],
+        };
       },
     },
   } as unknown as DB;

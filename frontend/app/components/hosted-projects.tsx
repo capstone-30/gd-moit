@@ -17,15 +17,15 @@ import {
   useRefreshHosted,
 } from "./data";
 import { Form } from "./form";
+import { ActivityThumbnail } from "./hosted-activity-poster";
 import { MeetingBrowser } from "./hosted-meeting-browser";
 import {
   ManagementIcon,
   NoticeDialog,
   ProjectNotices,
 } from "./hosted-meetings";
-import { ActivityThumbnail } from "./list-rows";
+import { RequestError, requestError, rpc } from "./orpc";
 import Popup, { PopupDialog, useFormDialog } from "./popup";
-import { RequestError, requestError, rpc } from "./trpc";
 
 const projectsPath = "/institutions/meetings";
 const newProjectPath = "/institutions/projects/new";
@@ -345,7 +345,7 @@ function DeleteHostedProject({
         danger
         label="프로젝트 삭제"
         submit={async () => {
-          await rpc.projects.delete.mutate({ projectId: project.id });
+          await rpc.projects.delete({ projectId: project.id });
           return "/institutions/meetings";
         }}
       >
@@ -381,7 +381,7 @@ export function ProjectTitleEditor({
         successMessage="프로젝트 제목을 수정했습니다."
         onConflict={reload}
         submit={async (f) => {
-          await rpc.projects.rename.mutate({
+          await rpc.projects.rename({
             projectId: project.id,
             title: String(f.get("title")),
             previousTitle: project.title,
@@ -434,7 +434,7 @@ function CreateHostedMeetings({
         }));
         setInvalidRow(undefined);
         try {
-          await rpc.projects.createMeetings.mutate({ projectId, meetings });
+          await rpc.projects.createMeetings({ projectId, meetings });
           done(meetings.length);
         } catch (cause) {
           const error = requestError(cause);

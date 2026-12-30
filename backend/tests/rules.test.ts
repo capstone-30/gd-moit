@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { traverseContractProcedures } from "@orpc/server";
+import { rpcQueries } from "../../shared/rpc";
+import { appRouter, createHandler } from "../adapters/http/orpc";
 import { body } from "../adapters/http/procedure";
 import {
   meetingCreateSchema,
@@ -7,10 +10,9 @@ import {
   slotsSchema,
   textSchema,
 } from "../adapters/http/schemas";
-import { createHandler } from "../adapters/http/trpc";
-import { cursor, cursorPage, paginate } from "../kernel/pagination";
 import { csrfFor, hash, preauth, validPreauth } from "../adapters/security";
 import { handle } from "../composition";
+import { cursor, cursorPage, paginate } from "../kernel/pagination";
 import { normalizeEmail } from "../modules/identity/application/auth";
 import {
   coordinate,
@@ -59,6 +61,10 @@ test("교집합·제안 취소·확정 인원과 시간 변경 재검증", () =>
     assert.equal(shouldReset("proposing", 2, null, [], checkTime), true);
     assert.equal(shouldReset("confirmed", 2, 101, [101], checkTime), false);
     assert.equal(shouldReset("confirmed", 2, 101, [], checkTime), checkTime);
+    assert.equal(
+      shouldReset("confirmed", 2, null, [101], checkTime),
+      checkTime,
+    );
   }
 });
 test("개설자가 대안 시간을 제안하면 제안과 동시에 개설자 수락을 기록한다", async () => {
@@ -154,7 +160,7 @@ test("입력·이메일 별칭·CSRF·커서", () => {
   assert.throws(() => textSchema(100).parse("   "));
   const pre = preauth();
   assert.equal(validPreauth(pre), true);
-  assert.equal(validPreauth(pre + "x"), false);
+  assert.equal(validPreauth(`${pre}x`), false);
   assert.notEqual(csrfFor("session1"), csrfFor("session2"));
   const c = cursor(
     new Date().toISOString(),
@@ -180,7 +186,7 @@ test("입력·이메일 별칭·CSRF·커서", () => {
 });
 test("HTTP 오류·본문 크기 제한은 DB 전에 검사", async () => {
   const r = await handle(
-    new Request("http://localhost/api/trpc/safety.report", {
+    new Request("http://localhost/api/orpc/safety/report", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ reason: "x".repeat(17000) }),
@@ -193,7 +199,7 @@ test("HTTP 오류·본문 크기 제한은 DB 전에 검사", async () => {
     "projects.createMeetings",
   ]) {
     const response = await handle(
-      new Request(`http://localhost/api/trpc/${path}`, {
+      new Request(`http://localhost/api/orpc/${path.replaceAll(".", "/")}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: "x".repeat(32769),
@@ -202,14 +208,14 @@ test("HTTP 오류·본문 크기 제한은 DB 전에 검사", async () => {
     assert.equal(response.status, 413);
   }
   const bad = await handle(
-    new Request("http://localhost/api/trpc/auth.csrf", {
+    new Request("http://localhost/api/orpc/auth/csrf", {
       method: "POST",
       headers: { "content-type": "application/json" },
     }),
   );
   assert.equal(bad.status, 405);
   assert.equal(
-    (await handle(new Request("http://localhost/api/trpc/unknown"))).status,
+    (await handle(new Request("http://localhost/api/orpc/unknown"))).status,
     404,
   );
 });
@@ -298,17 +304,28 @@ test("모임 개설 입력은 기본 정원과 명시적 2인 동의를 유지�
   }
 });
 
-test("tRPC는 변경 절차의 GET과 일괄 호출을 차단한다", async () => {
-  const url = "http://localhost/api/trpc/";
-  assert.equal((await handle(new Request(url + "auth.logout"))).status, 405);
+test("클라이언트의 GET 목록은 서버의 조회 절차와 일치한다", () => {
+  const queries = new Set<string>();
+  traverseContractProcedures(
+    { router: appRouter, path: [] },
+    ({ path, contract }) => {
+      if (contract["~orpc"].route.method === "GET") queries.add(path.join("."));
+    },
+  );
+  assert.deepEqual(rpcQueries, queries);
+});
+
+test("oRPC는 변경 절차의 GET과 일괄 호출을 차단한다", async () => {
+  const url = "http://localhost/api/orpc/";
+  assert.equal((await handle(new Request(`${url}auth/logout`))).status, 405);
   assert.equal(
-    (await handle(new Request(url + "me,configuration?batch=1"))).status,
+    (await handle(new Request(`${url}me,configuration?batch=1`))).status,
     400,
   );
 });
 test("본문 파서는 빈 입력·JSON·16KiB 경계와 스트림 초과를 구분", async () => {
   const request = (body?: string, contentType = "application/json") =>
-    new Request("http://localhost/api/trpc/safety.report", {
+    new Request("http://localhost/api/orpc/safety/report", {
       method: "POST",
       headers: { "content-type": contentType },
       ...(body === undefined ? {} : { body }),
@@ -322,7 +339,7 @@ test("본문 파서는 빈 입력·JSON·16KiB 경계와 스트림 초과를 구
   const maxBody = JSON.stringify({ body: "x".repeat(16373) });
   assert.equal(Buffer.byteLength(maxBody), 16384);
   assert.equal((await body(request(maxBody))).body.length, 16373);
-  await assert.rejects(body(request(maxBody + " ")), {
+  await assert.rejects(body(request(`${maxBody} `)), {
     status: 413,
     code: "PAYLOAD_TOO_LARGE",
   });
@@ -358,7 +375,8 @@ test("페이지 변환 후에도 원본 행의 커서 정밀도를 유지하고 
   });
   assert.deepEqual(result.data, [{ title: "모임 1" }]);
   assert.deepEqual(mapped, [rows[0].id]);
-  assert.deepEqual(cursorPage({ cursor: result.nextCursor! }).after, {
+  assert.ok(result.nextCursor);
+  assert.deepEqual(cursorPage({ cursor: result.nextCursor }).after, {
     at: rows[0].cursor_at,
     id: rows[0].id,
   });
@@ -401,17 +419,17 @@ test("세션이 끝난 쿠키로도 화면과 같은 흐름(CSRF 발급 → 로�
         deliverDeletions: async () => 0,
       });
       const issued = await handler(
-        new Request(`${origin}/api/trpc/auth.csrf`, {
+        new Request(`${origin}/api/orpc/auth/csrf`, {
           headers: { cookie: `moit_session=${raw}` },
         }),
       );
-      const { csrfToken } = (await issued.json()).result.data,
+      const { csrfToken } = (await issued.json()).json,
         preauthCookie = issued.headers
           .get("set-cookie")
           ?.match(/moit_preauth=[^;]+/)?.[0];
       assert.equal(Boolean(preauthCookie), !session);
       const response = await handler(
-        new Request(`${origin}/api/trpc/auth.logout`, {
+        new Request(`${origin}/api/orpc/auth/logout`, {
           method: "POST",
           headers: {
             "content-type": "application/json",

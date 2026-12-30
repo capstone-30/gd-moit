@@ -14,18 +14,17 @@ import {
 } from "../../../../shared/hosted-activities";
 import {
   type HostedStage,
-  hostedStageKeys,
   noticeMeetingLimit,
 } from "../../../../shared/hosted-stages";
 import { ApiError, requireThat } from "../../../kernel/errors";
 import { type Page, paginate } from "../../../kernel/pagination";
+import type { DB } from "../../../transaction";
 import {
   settings,
   termSlots,
   validateDate,
   validatePlace,
 } from "../../campus/api";
-import type { DB } from "../../../transaction";
 
 type Actor = { id: string; school_id: string; role: AccountRole };
 type MeetingInput = { title: string; studentEmails: string[] };
@@ -51,7 +50,10 @@ export async function projects(db: DB, actor: Actor, p: Page) {
       null,
     ])
   ).rows;
-  return paginate(rows, p, ({ cursor_at, ...row }) => row);
+  return paginate(rows, p, ({ cursor_at, ...row }) => ({
+    ...row,
+    expiresAt: row.expiresAt.toISOString(),
+  }));
 }
 export async function projectDetail(db: DB, actor: Actor, id: string) {
   requireThat(actor.role === "institution", 403, "FORBIDDEN");
@@ -68,7 +70,7 @@ export async function projectDetail(db: DB, actor: Actor, id: string) {
   ).rows[0];
   requireThat(row, 404, "NOT_FOUND");
   const { cursor_at, ...summary } = row;
-  return summary;
+  return { ...summary, expiresAt: summary.expiresAt.toISOString() };
 }
 export async function createProject(
   db: DB,
@@ -145,13 +147,18 @@ async function get(db: DB, actor: Actor, id: string) {
   return row;
 }
 const etag = (id: string, version: string | number) => `"${id}-v${version}"`;
-function document(row: Record<string, any>) {
+function document(
+  row: Awaited<
+    ReturnType<DB["hostedMeetings"]["listVisibleMembers"]>
+  >["rows"][number],
+) {
+  if (row.submitted_at === null) return null;
   return {
     activitySubmitted: row.activity_submitted,
     expensesSubmitted: row.expenses_submitted,
     content: row.content,
     outcome: row.outcome,
-    expenses: row.expenses as DocumentsInput["expenses"],
+    expenses: row.expenses,
     submittedAt: row.submitted_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
     etag: etag(row.membership_id, row.version),
@@ -203,14 +210,13 @@ export async function detail(db: DB, actor: Actor, id: string) {
     },
     canSchedule: isMember && !h.has_documents,
     expiresAt: h.expires_at.toISOString(),
-    myDocuments:
-      own?.submitted_at && actor.role === "student" ? document(own) : null,
+    myDocuments: own && actor.role === "student" ? document(own) : null,
     ...(actor.role === "institution"
       ? {
           members: members.map((m) => ({
             userId: m.user_id,
             memberNo: m.member_no,
-            documents: m.submitted_at ? document(m) : null,
+            documents: document(m),
           })),
         }
       : {}),
@@ -630,8 +636,8 @@ export function csv(rows: (string | number)[][]) {
         row
           .map((value) => {
             let text = String(value);
-            if (/^[\s\uFEFF]*[=+\-@]/u.test(text)) text = "'" + text;
-            return '"' + text.replaceAll('"', '""') + '"';
+            if (/^[\s\uFEFF]*[=+\-@]/u.test(text)) text = `'${text}`;
+            return `"${text.replaceAll('"', '""')}"`;
           })
           .join(","),
       )

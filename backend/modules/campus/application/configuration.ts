@@ -6,8 +6,8 @@ import {
 } from "../../../../shared/date";
 import { privacyKeys } from "../../../../shared/privacy";
 import { requireThat } from "../../../kernel/errors";
-import { demoAccounts, demoPrivacyVersion } from "../domain/demo-accounts";
 import type { DB } from "../../../transaction";
+import { demoAccounts, demoPrivacyVersion } from "../domain/demo-accounts";
 export async function settings(db: DB) {
   return (await db.configuration.getSettings()).rows[0];
 }
@@ -20,8 +20,7 @@ export async function registrationReady(
       db.runtime.demoEnabled && config?.privacy_version === demoPrivacyVersion
     );
   if (
-    !config ||
-    !config.registration_open ||
+    !config?.registration_open ||
     !config.launch_verified_at ||
     config.today >= config.service_ends_on ||
     config.today < config.starts_on ||

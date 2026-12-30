@@ -5,21 +5,15 @@
   --landing-spring: cubic-bezier(0.34, 1.5, 0.64, 1);
   --landing-band: clamp(72px, 11vw, 136px);
 }
-.landing h1 > span {
-  display: block;
-  overflow: clip;
-  overflow-clip-margin: 0.1em;
-}
-.landing h1 > span > span {
-  display: block;
-}
 .landing-start {
   min-height: 60px;
   padding-inline: var(--space-xl);
   font-size: 1.125rem;
 }
 .landing-start span {
-  transition: transform 240ms var(--ease-out);
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 240ms var(--ease-out);
+  }
 }
 
 /* 첫 화면 */
@@ -74,9 +68,11 @@
   font-size: var(--text-sm);
   font-weight: 700;
   cursor: pointer;
-  transition:
-    background 200ms var(--ease-out),
-    color 200ms var(--ease-out);
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      background 200ms var(--ease-out),
+      color 200ms var(--ease-out);
+  }
 }
 .landing-demo-types button[aria-pressed="true"] {
   background: var(--color-surface);
@@ -135,13 +131,11 @@
     var(--color-accent) var(--fill),
     var(--color-paper)
   );
-  transition:
-    background 360ms var(--ease-out) var(--delay),
-    transform 520ms var(--landing-spring);
-}
-.landing-demo-grid > i > span {
-  display: flex;
-  gap: 3px;
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      background 360ms var(--ease-out) var(--delay),
+      transform 520ms var(--landing-spring);
+  }
 }
 .landing-demo-grid b {
   width: 6px;
@@ -149,7 +143,9 @@
   border-radius: var(--radius-pill);
   background: var(--color-accent);
   transform: scale(0);
-  transition: transform 420ms var(--landing-spring) var(--delay);
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 420ms var(--landing-spring) var(--delay);
+  }
 }
 .landing-demo-grid b[data-on] {
   transform: scale(1);
@@ -157,25 +153,10 @@
 .landing-demo-grid > i[data-quiet] {
   background: var(--color-paper);
 }
-.landing-demo-grid > i[data-quiet] b[data-on] {
-  background: var(--color-rule);
-}
 .landing-demo-grid > i[data-common] {
   z-index: 1;
   background: var(--color-accent);
   transform: scale(1.12);
-}
-.landing-demo-grid > i[data-common] b {
-  transform: scale(0);
-}
-.landing-demo-grid > i > svg {
-  position: absolute;
-  width: 22px;
-}
-.landing-demo svg path,
-.landing-checks path {
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 .landing-demo-grid path,
 .landing-demo-result path,
@@ -188,12 +169,21 @@
 .landing-demo-grid path,
 .landing-demo-result path {
   stroke-dashoffset: 1;
-  transition: stroke-dashoffset 0ms;
+  @media (prefers-reduced-motion: no-preference) {
+    transition: stroke-dashoffset 0ms;
+  }
 }
-.landing-demo-grid > i[data-common] path,
-.landing-demo-result[data-open] path {
+.landing-checks path,
+.landing-demo svg path {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.landing-demo-result[data-open] path,
+.landing-demo-grid > i[data-common] path {
   stroke-dashoffset: 0;
-  transition: stroke-dashoffset 420ms var(--ease-out) 160ms;
+  @media (prefers-reduced-motion: no-preference) {
+    transition: stroke-dashoffset 420ms var(--ease-out) 160ms;
+  }
 }
 .landing-demo-result {
   display: grid;
@@ -201,7 +191,9 @@
   overflow: clip;
   border-radius: 20px;
   background: var(--color-paper);
-  transition: background 320ms var(--ease-out);
+  @media (prefers-reduced-motion: no-preference) {
+    transition: background 320ms var(--ease-out);
+  }
 }
 .landing-demo-result[data-open] {
   background: var(--color-paper-2);
@@ -214,23 +206,9 @@
   gap: 12px;
   min-height: 72px;
   padding: 12px var(--space-md);
-  transition: transform 520ms var(--ease-out);
-}
-.landing-demo-result > div:last-child,
-.landing-demo-result[data-open] > div:first-child {
-  visibility: hidden;
-  transform: translateY(100%);
-  transition:
-    transform 520ms var(--ease-out),
-    visibility 0ms 520ms;
-}
-.landing-demo-result[data-open] > div:first-child {
-  transform: translateY(-100%);
-}
-.landing-demo-result[data-open] > div:last-child {
-  visibility: visible;
-  transform: none;
-  transition: transform 620ms var(--landing-spring);
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 520ms var(--ease-out);
+  }
 }
 .landing-demo-count {
   display: flex;
@@ -241,13 +219,18 @@
   height: 14px;
   border: 2px solid var(--color-border);
   border-radius: var(--radius-pill);
-  transition:
-    background 200ms var(--ease-out),
-    border-color 200ms var(--ease-out);
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      background 200ms var(--ease-out),
+      border-color 200ms var(--ease-out);
+  }
 }
 .landing-demo-count b[data-on] {
   border-color: var(--color-accent);
   background: var(--color-accent);
+}
+.landing-demo-grid > i[data-quiet] b[data-on] {
+  background: var(--color-rule);
 }
 .landing-demo-result svg {
   flex: none;
@@ -264,6 +247,18 @@
 .landing-demo-result span {
   color: var(--color-muted);
   font-size: var(--text-sm);
+}
+.landing h1 > span {
+  display: block;
+  overflow: clip;
+  overflow-clip-margin: 0.1em;
+}
+.landing-demo-grid > i > span {
+  display: flex;
+  gap: 3px;
+}
+.landing h1 > span > span {
+  display: block;
 }
 
 /* 모임 유형: 화면 폭 전체를 흰 바탕으로 채운다. */
@@ -294,20 +289,10 @@
   align-items: center;
   padding-block: var(--space-xl);
 }
-.landing-types li + li {
-  border-top: 1px solid var(--color-rule);
-}
 .landing-types h3 {
   font-size: clamp(1.625rem, 3vw, 2.125rem);
   font-weight: 800;
   letter-spacing: -0.03em;
-}
-.landing-types p,
-.landing-roles article p {
-  color: var(--color-muted);
-}
-.landing-types li > div:first-child p {
-  font-size: 1.125rem;
 }
 .landing-day {
   display: grid;
@@ -345,8 +330,18 @@
   width: calc((100% + 6px) / 6 * var(--span) - 6px);
   background: var(--color-accent);
 }
+.landing-demo-grid > i[data-common] b {
+  transform: scale(0);
+}
 .landing-day p {
   font-size: var(--text-sm);
+}
+.landing-types p,
+.landing-roles article p {
+  color: var(--color-muted);
+}
+.landing-types li > div:first-child p {
+  font-size: 1.125rem;
 }
 
 /* 역할별 이용 안내 */
@@ -390,11 +385,18 @@
   background: var(--color-paper);
   font-weight: 700;
 }
+.landing-types li + li {
+  border-top: 1px solid var(--color-rule);
+}
 .landing-checks svg {
   width: 26px;
   padding: 5px;
   border-radius: var(--radius-pill);
   background: var(--color-accent);
+}
+.landing-demo-grid > i > svg {
+  position: absolute;
+  width: 22px;
 }
 .landing-progress {
   gap: var(--space-lg);
@@ -405,6 +407,26 @@
   gap: var(--space-sm);
   align-items: baseline;
   font-weight: 700;
+}
+.landing-demo-result > div:last-child,
+.landing-demo-result[data-open] > div:first-child {
+  visibility: hidden;
+  transform: translateY(100%);
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      transform 520ms var(--ease-out),
+      visibility 0ms 520ms;
+  }
+}
+.landing-demo-result[data-open] > div:first-child {
+  transform: translateY(-100%);
+}
+.landing-demo-result[data-open] > div:last-child {
+  visibility: visible;
+  transform: none;
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 620ms var(--landing-spring);
+  }
 }
 .landing-progress strong {
   color: var(--color-accent);
@@ -451,7 +473,6 @@
 .landing-close :focus-visible {
   outline-color: var(--color-accent-ink);
 }
-
 @media (hover: hover) {
   .landing-start:hover span {
     transform: translateX(6px);
@@ -503,7 +524,6 @@
     border-radius: var(--radius-panel);
   }
 }
-
 @media (prefers-reduced-motion: no-preference) {
   .landing h1 > span > span {
     animation: landing-line 900ms var(--ease-out) both;

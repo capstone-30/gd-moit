@@ -29,9 +29,10 @@ import {
 import { loadAccountContext, useMeetingComments, useQueryState } from "./data";
 import { DateSlotFields } from "./date-slot-fields";
 import { Form } from "./form";
+import { rpc } from "./orpc";
 import Popup from "./popup";
-import { rpc } from "./trpc";
 import { WritingAssistant } from "./writing-assistant";
+
 type MeetingRef = { meetingId: string };
 export default function MeetingPage({
   id,
@@ -47,12 +48,12 @@ export default function MeetingPage({
         queryKey: ["meetingDetail", id],
         queryFn: async ({ signal }) => {
           const [meeting, context] = await Promise.all([
-            rpc.meetings.detail.query({ meetingId: id }, { signal }),
+            rpc.meetings.detail({ meetingId: id }, { signal }),
             loadAccountContext(signal),
           ]);
           // 참여 전·후 모두 모임 학기의 내 가능 시간 등록 여부를 확인해 미등록 안내를 표시한다. 조회 실패는 안내만 생략한다.
-          const times = await rpc.availability.byTerm
-            .query({ termId: meeting.data.termId }, { signal })
+          const times = await rpc.availability
+            .byTerm({ termId: meeting.data.termId }, { signal })
             .catch(() => null);
           return {
             ...context,
@@ -341,7 +342,7 @@ export default function MeetingPage({
                         danger
                         label="모임 나가기"
                         submit={async () => {
-                          await rpc.meetings.leave.mutate(ref);
+                          await rpc.meetings.leave(ref);
                           return listPath;
                         }}
                       >
@@ -357,7 +358,7 @@ export default function MeetingPage({
                 <Form
                   label="바로 참여하기"
                   submit={async () => {
-                    await rpc.meetings.join.mutate(ref);
+                    await rpc.meetings.join(ref);
                     return `/meetings/manage/${id}`;
                   }}
                 >
@@ -402,7 +403,7 @@ function HostActions({
           danger
           label="모임 닫기"
           submit={async () => {
-            await rpc.meetings.close.mutate(close);
+            await rpc.meetings.close(close);
             return "/meetings/manage";
           }}
         >
@@ -497,14 +498,15 @@ export function Coordination({
     c.school && m.term
       ? dateRange(c.school.timezone, m.term.startsOn, m.term.endsOn)
       : null;
-  if (m.proposal) {
-    const acceptedCount = m.proposal.acceptedMemberNos.length;
+  const pending = m.proposal;
+  if (pending) {
+    const acceptedCount = pending.acceptedMemberNos.length;
     const remainingCount = Math.max(0, m.memberCount - acceptedCount);
     return (
       <section className="detail-section vertical-card">
         <h2>제안된 시간</h2>
         <p>
-          {m.proposal.date} · {slotLabel(m.proposal.slot)}
+          {pending.date} · {slotLabel(pending.slot)}
         </p>
         <p className="help">
           현재 참여자 전원 수락 시 확정됩니다. 수락 중에는 새 참여를 받지
@@ -514,17 +516,17 @@ export function Coordination({
         <p>
           진행 현황: {acceptedCount}/{m.memberCount}명 수락
           {remainingCount > 0 ? ` · ${remainingCount}명 확인 중` : ""}
-          {m.proposal.myAccepted ? " · 나는 수락함" : ""}
+          {pending.myAccepted ? " · 나는 수락함" : ""}
         </p>
         <Form
-          label={m.proposal.myAccepted ? "이미 수락했습니다" : "이 시간 수락"}
-          disabled={m.proposal.myAccepted}
+          label={pending.myAccepted ? "이미 수락했습니다" : "이 시간 수락"}
+          disabled={pending.myAccepted}
           onConflict={reload}
           submit={async () => {
-            if (m.proposal!.myAccepted) return;
-            await rpc.meetings.accept.mutate({
+            if (pending.myAccepted) return;
+            await rpc.meetings.accept({
               meetingId: m.id,
-              proposalId: m.proposal!.id,
+              proposalId: pending.id,
               expectedVersion: version,
             });
             reload();
@@ -539,9 +541,9 @@ export function Coordination({
               label="제안 철회"
               onConflict={reload}
               submit={async () => {
-                await rpc.meetings.withdraw.mutate({
+                await rpc.meetings.withdraw({
                   meetingId: m.id,
-                  proposalId: m.proposal!.id,
+                  proposalId: pending.id,
                   expectedVersion: version,
                 });
                 onNotice(
@@ -563,9 +565,9 @@ export function Coordination({
               label="이 시간은 어려워요"
               onConflict={reload}
               submit={async () => {
-                await rpc.meetings.reject.mutate({
+                await rpc.meetings.reject({
                   meetingId: m.id,
-                  proposalId: m.proposal!.id,
+                  proposalId: pending.id,
                   expectedVersion: version,
                 });
                 onNotice(
@@ -599,7 +601,7 @@ export function Coordination({
             label="일정 취소하고 다시 조율"
             onConflict={reload}
             submit={async () => {
-              await rpc.meetings.cancelConfirmation.mutate({
+              await rpc.meetings.cancelConfirmation({
                 meetingId: m.id,
                 expectedVersion: version,
               });
@@ -683,8 +685,8 @@ export function Coordination({
               slot: Number(f.get("slot")),
               expectedVersion: version,
             };
-            if (proposal) await rpc.meetings.propose.mutate(input);
-            else await rpc.meetings.confirm.mutate(input);
+            if (proposal) await rpc.meetings.propose(input);
+            else await rpc.meetings.confirm(input);
             setPicked({ date: "", slot: "" });
             reload();
           }}
@@ -772,7 +774,7 @@ export function Comments({
       dirtyGuard
       label={reflection ? "회고 글 게시" : "코멘트 남기기"}
       submit={async () => {
-        await rpc.meetings.addComment.mutate({ ...post, body });
+        await rpc.meetings.addComment({ ...post, body });
         setBody("");
         state.reset();
         state.reload();
@@ -866,7 +868,7 @@ function Report({
       secondary={secondary}
       label="신고 접수"
       submit={async (f) => {
-        await rpc.safety.report.mutate({
+        await rpc.safety.report({
           targetType: type,
           targetId: id,
           reason: String(f.get("reason")),
@@ -942,7 +944,7 @@ export function Participant({
             label="개설자 위임"
             onConflict={reload}
             submit={async () => {
-              await rpc.meetings.transferHost.mutate({
+              await rpc.meetings.transferHost({
                 meetingId,
                 userId: member.userId,
                 expectedVersion: version,
@@ -968,7 +970,7 @@ export function Participant({
             danger
             label="참여자 내보내기"
             submit={async () => {
-              await rpc.meetings.removeMember.mutate({
+              await rpc.meetings.removeMember({
                 meetingId,
                 userId: member.userId,
               });
@@ -992,7 +994,7 @@ export function Participant({
           label="사용자 차단"
           submit={async (f) => {
             if (f.get("block") !== "on") return;
-            await rpc.safety.block.mutate({ userId: member.userId });
+            await rpc.safety.block({ userId: member.userId });
             if (host) reload();
             else return listPath;
           }}

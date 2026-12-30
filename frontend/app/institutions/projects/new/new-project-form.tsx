@@ -7,10 +7,10 @@ import {
 import AppLink from "../../../components/app-link";
 import { LoadFeedback } from "../../../components/client";
 import { useConfiguration } from "../../../components/data";
+import { ActivityThumbnail } from "../../../components/hosted-activity-poster";
 import { projectPath } from "../../../components/hosted-projects";
-import { ActivityThumbnail } from "../../../components/list-rows";
+import { rpc } from "../../../components/orpc";
 import { Choice, StepFlow, StepTextField } from "../../../components/step-flow";
-import { rpc } from "../../../components/trpc";
 
 const activityTypes: HostedActivityType[] = [
   "mentoring",
@@ -41,7 +41,7 @@ export function NewProjectForm() {
       dirty={dirty}
       onDirtyChange={setDirty}
       submit={async () => {
-        const project = await rpc.projects.create.mutate({
+        const project = await rpc.projects.create({
           activityType: type,
           title,
         });

@@ -10,7 +10,7 @@ import {
 import { loginPath } from "../../../shared/account";
 import type { Profile } from "../../../shared/contracts";
 import AppLink from "./app-link";
-import { RequestError } from "./trpc";
+import { RequestError } from "./orpc";
 
 export function CapacityDots({
   capacity,

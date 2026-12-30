@@ -10,7 +10,7 @@ import {
 import { useLeaveGuard } from "./app-link";
 import { Feedback } from "./client";
 import { ConfirmDialog } from "./popup";
-import { RequestError, requestError } from "./trpc";
+import { RequestError, requestError } from "./orpc";
 
 export const FormChange = createContext(() => {});
 // 저장하지 않은 입력이 있는 동안 링크·뒤로 이동과 새로고침·창 닫기에서 이탈 확인을 띄운다.

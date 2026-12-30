@@ -11,11 +11,13 @@ await run("DEMO_SETUP_FAILED", async () => {
   requireThat(mode, 400, "INVALID_INPUT");
   if (mode === "staging") {
     requireThat(process.argv[2] === "--seed-only", 400, "INVALID_INPUT");
+    const databaseUrl = process.env.DATABASE_URL;
+    requireThat(databaseUrl, 400, "INVALID_INPUT");
     const {
       rows: [target],
     } = await pool.query("SELECT current_database() AS name");
     requireThat(
-      target.name === new URL(process.env.DATABASE_URL!).pathname.slice(1),
+      target.name === new URL(databaseUrl).pathname.slice(1),
       400,
       "INVALID_INPUT",
     );

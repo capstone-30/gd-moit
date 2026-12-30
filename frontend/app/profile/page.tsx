@@ -7,10 +7,10 @@ import AvailabilityForm from "../components/availability-form";
 import { LoadFeedback, PageButtons, ProfileText } from "../components/client";
 import { useAvailabilityContext, useBlocks } from "../components/data";
 import { Form } from "../components/form";
+import { rpc } from "../components/orpc";
 import ProfileCards, { ProfileHeader } from "../components/profile-cards";
 import { withdrawalConfirmation } from "../components/profile-consent";
 import ProfileInterests from "../components/profile-interests";
-import { rpc } from "../components/trpc";
 export default function ProfilePage() {
   const state = useAvailabilityContext(),
     d = state.data;
@@ -34,123 +34,120 @@ export default function ProfilePage() {
       </ProfileHeader>
       <LoadFeedback state={state} />
       {d && (
-        <>
-          <ProfileCards
-            cards={[
-              {
-                id: "availability",
-                label: "가능 시간",
-                icon: "clock",
-                group: "모임에 쓰는 정보",
-                help: !d.c.term
-                  ? "학기가 설정되면 등록할 수 있어요"
-                  : d.times?.registered
-                    ? summarizeSlots(d.times.slots)
-                    : "함께할 수 있는 시간을 알려 주세요",
-                value: !d.c.term
-                  ? undefined
-                  : d.times?.registered
-                    ? `${d.times.slots.length}개 교시`
-                    : "등록 전",
-                dirty: availabilityDirty,
-                busy: availabilityBusy,
-                onDiscard: () => {
-                  setAvailabilityDirty(false);
-                  setAvailabilityReset((n) => n + 1);
-                },
-                content: (
-                  <section className="detail-section">
-                    <h2>학기 가능 시간</h2>
-                    {d.c.term ? (
-                      <AvailabilityForm
-                        key={JSON.stringify([
-                          d.c.term,
-                          d.times,
-                          availabilityReset,
-                        ])}
-                        term={d.c.term}
-                        times={d.times}
-                        reload={state.reload}
-                        dirty={availabilityDirty}
-                        busy={availabilityBusy}
-                        onDirtyChange={setAvailabilityDirty}
-                        onBusyChange={setAvailabilityBusy}
-                      />
-                    ) : (
-                      <p>
-                        학기가 아직 설정되지 않았습니다. 설정되면 여기에서
-                        시간을 등록할 수 있어요.
-                      </p>
-                    )}
-                  </section>
-                ),
+        <ProfileCards
+          cards={[
+            {
+              id: "availability",
+              label: "가능 시간",
+              icon: "clock",
+              group: "모임에 쓰는 정보",
+              help: !d.c.term
+                ? "학기가 설정되면 등록할 수 있어요"
+                : d.times?.registered
+                  ? summarizeSlots(d.times.slots)
+                  : "함께할 수 있는 시간을 알려 주세요",
+              value: !d.c.term
+                ? undefined
+                : d.times?.registered
+                  ? `${d.times.slots.length}개 교시`
+                  : "등록 전",
+              dirty: availabilityDirty,
+              busy: availabilityBusy,
+              onDiscard: () => {
+                setAvailabilityDirty(false);
+                setAvailabilityReset((n) => n + 1);
               },
-              {
-                id: "optional-profile",
-                label: "내 정보",
-                icon: "profile",
-                group: "모임에 쓰는 정보",
-                help: "학과, 입학 연도, 관심 주제",
-                value: "선택",
-                dirty: profileDirty,
-                busy: profileBusy,
-                onDiscard: () => {
-                  setProfileDirty(false);
-                  setProfileReset((n) => n + 1);
-                },
-                content: (
-                  <section
-                    className="detail-section"
-                    onChange={() => setProfileNotice("")}
-                  >
-                    <h2>선택 프로필</h2>
-                    <p className="help">
-                      입력하지 않아도 모임을 이용할 수 있어요. 학과·입학
-                      연도·관심 주제만 참여자에게 공개하며, 표시 이름은 나에게만
-                      보입니다.
-                    </p>
-                    <p className="feedback success-message" role="status">
-                      {profileNotice}
-                    </p>
-                    <ProfileForm
-                      onSaved={() => setProfileNotice("프로필을 저장했어요.")}
-                      dirty={profileDirty}
-                      onDirtyChange={setProfileDirty}
-                      onBusy={setProfileBusy}
+              content: (
+                <section className="detail-section">
+                  <h2>학기 가능 시간</h2>
+                  {d.c.term ? (
+                    <AvailabilityForm
                       key={JSON.stringify([
-                        d.me.displayName,
-                        d.me.department,
-                        d.me.entryYear,
-                        d.me.interests,
-                        d.me.optionalProfileConsent,
-                        profileReset,
+                        d.c.term,
+                        d.times,
+                        availabilityReset,
                       ])}
-                      me={d.me}
-                      c={d.c}
+                      term={d.c.term}
+                      times={d.times}
                       reload={state.reload}
+                      dirty={availabilityDirty}
+                      busy={availabilityBusy}
+                      onDirtyChange={setAvailabilityDirty}
+                      onBusyChange={setAvailabilityBusy}
                     />
-                  </section>
-                ),
+                  ) : (
+                    <p>
+                      학기가 아직 설정되지 않았습니다. 설정되면 여기에서 시간을
+                      등록할 수 있어요.
+                    </p>
+                  )}
+                </section>
+              ),
+            },
+            {
+              id: "optional-profile",
+              label: "내 정보",
+              icon: "profile",
+              group: "모임에 쓰는 정보",
+              help: "학과, 입학 연도, 관심 주제",
+              value: "선택",
+              dirty: profileDirty,
+              busy: profileBusy,
+              onDiscard: () => {
+                setProfileDirty(false);
+                setProfileReset((n) => n + 1);
               },
-              {
-                id: "blocked-users",
-                label: "차단",
-                icon: "block",
-                group: "계정과 안전",
-                help: "차단한 사용자를 확인하고 해제해요",
-                content: <Blocks />,
-              },
-              {
-                id: "account",
-                label: "계정",
-                icon: "gear",
-                group: "계정과 안전",
-                help: "로그아웃, 탈퇴",
-                content: <AccountControls />,
-              },
-            ]}
-          />
-        </>
+              content: (
+                <section
+                  className="detail-section"
+                  onChange={() => setProfileNotice("")}
+                >
+                  <h2>선택 프로필</h2>
+                  <p className="help">
+                    입력하지 않아도 모임을 이용할 수 있어요. 학과·입학 연도·관심
+                    주제만 참여자에게 공개하며, 표시 이름은 나에게만 보입니다.
+                  </p>
+                  <p className="feedback success-message" role="status">
+                    {profileNotice}
+                  </p>
+                  <ProfileForm
+                    onSaved={() => setProfileNotice("프로필을 저장했어요.")}
+                    dirty={profileDirty}
+                    onDirtyChange={setProfileDirty}
+                    onBusy={setProfileBusy}
+                    key={JSON.stringify([
+                      d.me.displayName,
+                      d.me.department,
+                      d.me.entryYear,
+                      d.me.interests,
+                      d.me.optionalProfileConsent,
+                      profileReset,
+                    ])}
+                    me={d.me}
+                    c={d.c}
+                    reload={state.reload}
+                  />
+                </section>
+              ),
+            },
+            {
+              id: "blocked-users",
+              label: "차단",
+              icon: "block",
+              group: "계정과 안전",
+              help: "차단한 사용자를 확인하고 해제해요",
+              content: <Blocks />,
+            },
+            {
+              id: "account",
+              label: "계정",
+              icon: "gear",
+              group: "계정과 안전",
+              help: "로그아웃, 탈퇴",
+              content: <AccountControls />,
+            },
+          ]}
+        />
       )}
     </div>
   );
@@ -183,7 +180,7 @@ function ProfileForm({
       successMessage=""
       label="프로필 저장"
       submit={async (f) => {
-        await rpc.account.update.mutate(
+        await rpc.account.update(
           consent
             ? {
                 optionalProfileConsent: true,
@@ -284,7 +281,7 @@ function Blocks() {
             secondary
             label="차단 해제"
             submit={async () => {
-              await rpc.safety.unblock.mutate({ userId: b.userId });
+              await rpc.safety.unblock({ userId: b.userId });
               state.reload();
             }}
           >

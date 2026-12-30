@@ -1,4 +1,5 @@
 import { requireThat } from "../../../kernel/errors";
+import type { DB } from "../../../transaction";
 import {
   termFor,
   termSlots,
@@ -15,7 +16,6 @@ import {
   publicProfile,
   shouldReset,
 } from "../domain/meetings";
-import type { DB } from "../../../transaction";
 
 export {
   type Actor,
@@ -39,10 +39,10 @@ export async function getMeeting(db: DB, actor: Actor, id: string) {
   requireThat(m, 404, "NOT_FOUND");
   return m;
 }
-async function mySlots(db: DB, actor: Actor, m: Record<string, any>) {
+async function mySlots(db: DB, actor: Actor, m: { term_id: string }) {
   const r = (await db.meetings.findMyAvailability([actor.id, m.term_id]))
     .rows[0];
-  return (r?.slots ?? []) as number[];
+  return r?.slots ?? [];
 }
 export async function membershipConflict(
   db: DB,
@@ -53,7 +53,11 @@ export async function membershipConflict(
     (await db.meetings.hasBlockedMember([userId, meetingId])).rowCount,
   );
 }
-async function proposalView(db: DB, actor: Actor, p: Record<string, any>) {
+async function proposalView(
+  db: DB,
+  actor: Actor,
+  p: Awaited<ReturnType<DB["meetings"]["findPendingProposal"]>>["rows"][number],
+) {
   const accepted = (await db.meetings.listAcceptances([p.id, p.meeting_id]))
     .rows;
   return {
@@ -144,7 +148,10 @@ export function checkVersion(
   requireThat(expected, 428, "PRECONDITION_REQUIRED");
   requireThat(expected === etag(m), 412, "VERSION_CONFLICT");
 }
-export function requireMember(ms: Record<string, any>[], actor: Actor) {
+export function requireMember(
+  ms: Awaited<ReturnType<typeof members>>,
+  actor: Actor,
+) {
   const member = ms.find((r) => r.user_id === actor.id);
   requireThat(member, 403, "FORBIDDEN");
   return member;
@@ -233,7 +240,7 @@ export async function leave(
 }
 async function confirm(
   db: DB,
-  m: Record<string, any>,
+  m: { id: string; timezone: string },
   date: string,
   slot: number,
   source: string,
@@ -383,7 +390,10 @@ export async function cancelConfirmation(
   const updated = (await db.meetings.resetCoordination([id])).rows[0];
   return { etag: etag(updated) };
 }
-export function commentView(c: Record<string, any>, userId: string) {
+export function commentView(
+  c: Awaited<ReturnType<DB["meetings"]["findComment"]>>["rows"][number],
+  userId: string,
+) {
   return {
     id: c.id,
     memberNo: c.author_member_no,

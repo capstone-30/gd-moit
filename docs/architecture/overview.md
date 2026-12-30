@@ -4,6 +4,16 @@
 
 ## 아키텍처와 경계
 
+```mermaid
+flowchart LR
+    B[학생 · 대학 담당자] --> W[Next.js 화면 및 API]
+    W --> M[모임 · 일정 · 서류 유스케이스]
+    C[운영 CLI] --> M
+    M --> DB[(PostgreSQL)]
+    W --> A[학교 이메일 인증]
+    A --> S[SMTP]
+```
+
 - 전체 시스템 구성은 [기술 스택](../../README.md#기술-스택)과 [헥사고날 아키텍처](assets/hexagonal-architecture.svg)를 따른다.
 - 모듈러 모놀리스로 Next.js 서버 하나와 PostgreSQL 하나를 사용한다. 각 모듈은 업무 규칙, 유스케이스와 SQL을 관리한다. 다른 모듈의 기능은 `api.ts`로만 호출한다. [경계 검사](../development/verification.md#아키텍처-경계-검증)가 참조 방향과 저장소 접근을 검사한다.
 - [조립 코드](../../backend/composition.ts)는 트랜잭션마다 [저장소](../../backend/adapters/repositories.ts)를 동일한 PostgreSQL 클라이언트로 구성한다. 유스케이스는 조합된 `DB` 타입을 사용하고 모듈 간 호출에도 같은 트랜잭션을 전달한다. 예를 들어 가능 시간 변경은 프로필 저장과 모임 재검증을 함께 처리한다.
@@ -43,7 +53,7 @@
 
 ## API 계약
 
-웹 화면은 tRPC로 조회와 변경을 요청하고 TanStack Query로 조회 상태를 관리한다. [API 계약](../api/README.md)에서 절차별 권한과 동시성 검사를 확인한다.
+웹 화면은 oRPC로 조회와 변경을 요청하고 TanStack Query로 조회 상태를 관리한다. [API 계약](../api/README.md)에서 절차별 권한과 동시성 검사를 확인한다.
 
 ## 시간표 이미지 분석
 

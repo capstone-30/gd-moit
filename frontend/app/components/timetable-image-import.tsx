@@ -1,4 +1,5 @@
 "use client";
+import NextImage from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Slot } from "../../../shared/contracts";
 import {
@@ -178,7 +179,13 @@ export default function TimetableImageImport({
       )}
       {preview && (
         <div className="timetable-import-result">
-          <img src={preview.url} alt="선택한 시간표 이미지 미리보기" />
+          <NextImage
+            src={preview.url}
+            alt="선택한 시간표 이미지 미리보기"
+            width={72}
+            height={96}
+            unoptimized
+          />
           <div>
             <p className="break-word">{preview.name}</p>
             <p className="help" role="status">

@@ -28,7 +28,7 @@ test("활동 서류는 정수 원화·실제 날짜·한도·미정의 필드를
   assert.deepEqual(activityDocuments(base), base);
   const item = { date: "2026-10-13", description: "재료", amount: 1000 };
   assert.equal(
-    activityDocuments({ ...base, expenses: [item] }).expenses![0].amount,
+    activityDocuments({ ...base, expenses: [item] }).expenses?.[0].amount,
     1000,
   );
   for (const expenses of [
@@ -160,15 +160,20 @@ test("프로젝트 기본 제목과 제목 수정 입력을 검증한다", () =>
 });
 
 test("서류별 제출과 공지의 제출 설정은 생략·거짓·빈 목록을 구분한다", () => {
-  assert.deepEqual(activityDocuments({ content: "활동", outcome: "성과" }), {
-    content: "활동",
-    outcome: "성과",
-  });
+  assert.deepEqual(
+    activityDocuments({ content: " 활동 ", outcome: " 성과 " }),
+    {
+      content: "활동",
+      outcome: "성과",
+    },
+  );
   assert.deepEqual(activityDocuments({ expenses: [] }), { expenses: [] });
   for (const value of [
     {},
     { content: "내용" },
     { outcome: "성과" },
+    { content: "내용", expenses: [] },
+    { outcome: "성과", expenses: [] },
     { expenses: null },
   ])
     assert.throws(() => activityDocuments(value));

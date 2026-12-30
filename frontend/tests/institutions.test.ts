@@ -206,7 +206,7 @@ import {
   Notices,
   ReportForm,
 } from "../app/components/hosted-meetings";
-import { QueryProvider } from "../app/components/trpc";
+import { QueryProvider } from "../app/components/orpc";
 
 test("템플릿 기본 서류와 현재 요구에 따른 완료 상태를 구분한다", () => {
   assert.deepEqual(hostedActivities.general.requirements, {

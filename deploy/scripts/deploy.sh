@@ -23,7 +23,7 @@ INCOMING=/var/lib/moit-deploy/incoming/${RELEASE}
 ARCHIVE=${INCOMING}/${RELEASE}.tar.gz
 TARGET=${RELEASES}/${RELEASE}
 KEEP=${MOIT_KEEP_RELEASES:-5}
-HEALTH_URL=${MOIT_HEALTH_URL:-http://127.0.0.1:3000/api/trpc/configuration}
+HEALTH_URL=${MOIT_HEALTH_URL:-http://127.0.0.1:3000/api/orpc/configuration}
 NODE=/usr/bin/node
 
 log() { printf '[deploy %s] %s\n' "$(date -u +%H:%M:%S)" "$*"; }
@@ -72,11 +72,8 @@ switch_to() {
 }
 
 healthy() {
-  for _ in $(seq 1 30); do
-    curl --fail --silent --max-time 3 "${HEALTH_URL}" > /dev/null && return 0
-    sleep 2
-  done
-  return 1
+  curl --fail --silent --show-error --max-time 3 --retry 29 --retry-delay 2 \
+    --retry-all-errors --output /dev/null "${HEALTH_URL}"
 }
 
 # 3. 전환·확인·롤백

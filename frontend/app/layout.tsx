@@ -2,7 +2,7 @@ import AppLink from "./components/app-link";
 import "./globals.css";
 import Navigation from "./components/navigation";
 import { currentAccount } from "./components/server-session";
-import { QueryProvider } from "./components/trpc";
+import { QueryProvider } from "./components/orpc";
 export const metadata = {
   title: { default: "모잇", template: "%s · 모잇" },
   description: "같은 학교, 같은 관심사. 함께할 시간을 찾아요.",

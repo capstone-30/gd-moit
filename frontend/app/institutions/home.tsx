@@ -22,6 +22,7 @@ import {
   useHostedOverview,
   useRefreshHosted,
 } from "../components/data";
+import { ActivityThumbnail } from "../components/hosted-activity-poster";
 import { NoticeDialog } from "../components/hosted-meetings";
 import {
   DateTile,
@@ -29,7 +30,7 @@ import {
   SubmissionDots,
 } from "../components/hosted-status";
 import { IconTile } from "../components/icons";
-import { ActivityThumbnail, ListPanel, ListRow } from "../components/list-rows";
+import { ListPanel, ListRow } from "../components/list-rows";
 
 type NoticeStage = Extract<HostedStage, "waiting" | "unscheduled">;
 const notices: Record<NoticeStage, string> = {

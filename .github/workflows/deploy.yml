@@ -87,13 +87,8 @@ jobs:
       - name: External health check
         if: vars.APP_URL != ''
         run: |
-          for _ in $(seq 1 12); do
-            if curl --fail --silent --show-error --max-time 5 "${{ vars.APP_URL }}/api/trpc/configuration" > /dev/null; then
-              echo "healthy: ${{ vars.APP_URL }}"; exit 0
-            fi
-            sleep 5
-          done
-          echo "::error::health check failed for ${{ vars.APP_URL }}"; exit 1
+          curl --fail --silent --show-error --max-time 5 --retry 11 --retry-delay 5 \
+            --retry-all-errors --output /dev/null "${{ vars.APP_URL }}/api/orpc/configuration"
 
       - name: Summary
         if: always()

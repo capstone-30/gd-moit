@@ -2,7 +2,7 @@ import "server-only";
 import { randomInt, randomUUID } from "node:crypto";
 import { transaction as postgresTransaction } from "./adapters/db";
 import { sendDeletions } from "./adapters/deletions";
-import { createHandler } from "./adapters/http/trpc";
+import { createHandler } from "./adapters/http/orpc";
 import { sendOtp as sendMail } from "./adapters/mail";
 import { repositories } from "./adapters/repositories";
 import { createRunyourWriter } from "./adapters/runyour";

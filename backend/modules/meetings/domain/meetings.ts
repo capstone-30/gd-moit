@@ -12,13 +12,22 @@ export type MeetingSummaryRow = {
   place_id: string;
   place_name: string;
   capacity: number;
-  state: string;
-  confirmed_date: string | null;
-  confirmed_slot: number | null;
-  confirmation_source: string | null;
   expires_at: Date;
   version: string | number;
-};
+} & (
+  | {
+      state: "confirmed";
+      confirmed_date: string;
+      confirmed_slot: number;
+      confirmation_source: string;
+    }
+  | {
+      state: "undecided" | "proposing";
+      confirmed_date: null;
+      confirmed_slot: null;
+      confirmation_source: null;
+    }
+);
 export const meetingSummary = (
   m: MeetingSummaryRow,
   viewer: Pick<
@@ -35,9 +44,9 @@ export const meetingSummary = (
   confirmation:
     m.state === "confirmed"
       ? {
-          date: m.confirmed_date!,
-          slot: m.confirmed_slot!,
-          source: m.confirmation_source!,
+          date: m.confirmed_date,
+          slot: m.confirmed_slot,
+          source: m.confirmation_source,
         }
       : null,
   expiresAt: m.expires_at.toISOString(),
@@ -94,5 +103,8 @@ export function shouldReset(
 ) {
   if (state === "proposing") return true;
   if (state !== "confirmed") return false;
-  return count < 2 || (checkTime && !slots.includes(confirmedSlot!));
+  return (
+    count < 2 ||
+    (checkTime && (confirmedSlot === null || !slots.includes(confirmedSlot)))
+  );
 }

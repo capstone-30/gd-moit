@@ -19,7 +19,7 @@ import { projectPath } from "./hosted-projects";
 import { DocumentBadges, SubmissionDots } from "./hosted-status";
 import { Icon } from "./icons";
 import Popup from "./popup";
-import { rpc } from "./trpc";
+import { rpc } from "./orpc";
 
 export type Member = {
   userId: string;
@@ -298,7 +298,7 @@ function DeleteHostedMeeting({
         danger
         label="주관 모임·전체 서류 삭제"
         submit={async () => {
-          await rpc.hostedMeetings.close.mutate({ meetingId: id });
+          await rpc.hostedMeetings.close({ meetingId: id });
           return returnTo;
         }}
       >

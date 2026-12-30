@@ -10,9 +10,14 @@ import AppLink, {
 } from "../app/components/app-link";
 import { formatTimestamp } from "../app/components/calendar";
 import {
+  ActivityThumbnail,
   HostedActivityCover,
   HostedActivityPoster,
 } from "../app/components/hosted-activity-poster";
+
+test.afterEach(() => {
+  Reflect.deleteProperty(globalThis, "window");
+});
 
 // 이탈 가드는 window.confirm과 Navigation API만 사용하므로 테스트마다 가짜 window를 둔다.
 function fakeWindow(answer: boolean) {
@@ -114,10 +119,15 @@ test("활동 포스터 카드는 축소본만 쓰고 원본은 원본 보기 링
   assert.match(cover, /src="\/posters\/learning-sm\.webp"/);
   assert.match(
     cover,
-    /srcSet="\/posters\/learning-sm\.webp 600w, \/posters\/learning-md\.webp 1200w"/,
+    /<source[^>]*srcSet="\/posters\/learning-sm\.webp 600w, \/posters\/learning-md\.webp 1200w"/,
   );
   assert.doesNotMatch(cover, /learning\.png/);
   assert.match(cover, /loading="lazy"/);
+  const thumbnail = renderToStaticMarkup(
+    createElement(ActivityThumbnail, { type: "learning" }),
+  );
+  assert.match(thumbnail, /src="\/posters\/learning-sm\.webp"/);
+  assert.match(thumbnail, /loading="lazy"/);
 
   const poster = renderToStaticMarkup(
     createElement(HostedActivityPoster, { type: "learning" }),

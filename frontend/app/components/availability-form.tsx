@@ -9,7 +9,7 @@ import Popup from "./popup";
 import { CloseProfileCard } from "./profile-cards";
 import { Slots } from "./slots";
 import TimetableImageImport from "./timetable-image-import";
-import { rpc } from "./trpc";
+import { rpc } from "./orpc";
 
 export default function AvailabilityForm({
   term,
@@ -51,7 +51,7 @@ export default function AvailabilityForm({
       successMessage="가능 시간을 저장했어요."
       label="변경 사항 저장"
       submit={async () => {
-        await rpc.availability.save.mutate({
+        await rpc.availability.save({
           termId: term.id,
           slots: selected,
         });

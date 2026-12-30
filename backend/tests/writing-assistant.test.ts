@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createHandler } from "../adapters/http/trpc";
+import { createHandler } from "../adapters/http/orpc";
 import { createRunyourWriter } from "../adapters/runyour";
 import { csrfFor, hash } from "../adapters/security";
 import {
@@ -15,9 +15,11 @@ test("합성 참여자만 동의 후 작성 지원을 호출하고 외부로 보
     raw = "synthetic-session";
   process.env.APP_ORIGIN = origin;
   process.env.AUTH_SECRET = "synthetic-secret-for-writing-assistant-test";
-  const demoEmail: string = demoAccounts.find(
+  const demoStudent = demoAccounts.find(
     (account) => account.role === "student",
-  )!.email;
+  );
+  assert.ok(demoStudent);
+  const demoEmail: string = demoStudent.email;
   const actor = {
     id: "student",
     school_id: "school",
@@ -68,7 +70,7 @@ test("합성 참여자만 동의 후 작성 지원을 호출하고 외부로 보
   });
   const call = (body: unknown, headers: Record<string, string> = {}) =>
     handler(
-      new Request(`${origin}/api/trpc/meetings.writeDraft`, {
+      new Request(`${origin}/api/orpc/meetings/writeDraft`, {
         method: "POST",
         headers: {
           cookie: `moit_session=${raw}`,
@@ -78,8 +80,10 @@ test("합성 참여자만 동의 후 작성 지원을 호출하고 외부로 보
           ...headers,
         },
         body: JSON.stringify({
-          meetingId: "11111111-1111-4111-8111-111111111111",
-          request: body,
+          json: {
+            meetingId: "11111111-1111-4111-8111-111111111111",
+            request: body,
+          },
         }),
       }),
     );
@@ -105,10 +109,7 @@ test("합성 참여자만 동의 후 작성 지원을 호출하고 외부로 보
     ...reflection,
     notes: { ...notes, experience: "demo@example.test" },
   });
-  assert.equal(
-    (await emailRejected.json()).error.data.appCode,
-    "WRITING_EMAIL",
-  );
+  assert.equal((await emailRejected.json()).json.data.appCode, "WRITING_EMAIL");
   member = false;
   assert.equal((await call(questions)).status, 403);
   member = true;
@@ -130,7 +131,7 @@ test("합성 참여자만 동의 후 작성 지원을 호출하고 외부로 보
     const response = await call(body);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("cache-control"), "no-store");
-    assert.deepEqual((await response.json()).result.data, {
+    assert.deepEqual((await response.json()).json, {
       text: "합성 결과",
     });
   }

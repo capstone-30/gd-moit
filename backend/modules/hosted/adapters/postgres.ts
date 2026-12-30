@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import type { DocumentsInput } from "../../../../shared/activity-documents";
 import type {
   HostedMeetingSummary,
   HostedProjectSummary,
@@ -138,7 +139,21 @@ export function repositories(client: Pick<PoolClient, "query">) {
           values,
         ),
       listVisibleMembers: (values: unknown[]) =>
-        client.query(
+        client.query<
+          { user_id: string; member_no: number; membership_id: string } & (
+            | { submitted_at: null }
+            | {
+                submitted_at: Date;
+                updated_at: Date;
+                activity_submitted: boolean;
+                expenses_submitted: boolean;
+                content: string;
+                outcome: string;
+                expenses: DocumentsInput["expenses"];
+                version: string;
+              }
+          )
+        >(
           `SELECT d.*,m.user_id,m.member_no,m.id AS membership_id
     FROM hosted_members m LEFT JOIN activity_documents d ON d.meeting_id=m.meeting_id AND d.user_id=m.user_id AND ($2 OR d.user_id=$3)
     WHERE m.meeting_id=$1 ORDER BY m.member_no`,

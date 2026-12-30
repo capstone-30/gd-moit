@@ -1,7 +1,7 @@
 "use client";
 import { Form } from "./form";
 import Popup from "./popup";
-import { rpc } from "./trpc";
+import { rpc } from "./orpc";
 
 export default function AccountControls() {
   return (
@@ -9,7 +9,7 @@ export default function AccountControls() {
       <h2>계정 관리</h2>
       <Form
         submit={async () => {
-          await rpc.auth.logout.mutate();
+          await rpc.auth.logout();
           return "/login";
         }}
         label="로그아웃"
@@ -27,7 +27,7 @@ export default function AccountControls() {
             danger
             label="탈퇴하고 삭제"
             submit={async () => {
-              await rpc.account.delete.mutate();
+              await rpc.account.delete();
               return "/login";
             }}
           >

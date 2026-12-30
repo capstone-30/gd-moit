@@ -1,4 +1,5 @@
 import { requireThat } from "../../../kernel/errors";
+import type { DB } from "../../../transaction";
 import { termFor, validateSlots } from "../../campus/api";
 import type { Account } from "../../identity/api";
 import type { Actor } from "../../meetings/api";
@@ -7,7 +8,6 @@ import {
   publicProfile,
   revalidate,
 } from "../../meetings/api";
-import type { DB } from "../../../transaction";
 export async function me(db: DB, u: Account) {
   return {
     id: u.id,
@@ -23,7 +23,13 @@ export async function me(db: DB, u: Account) {
 export async function updateProfile(
   db: DB,
   u: Account,
-  input: Record<string, any>,
+  input: {
+    displayName?: string | null;
+    department?: string | null;
+    entryYear?: number | null;
+    interests?: string[] | null;
+    optionalProfileConsent?: boolean;
+  },
 ) {
   const consent =
     input.optionalProfileConsent ?? Boolean(u.optional_profile_consented_at);

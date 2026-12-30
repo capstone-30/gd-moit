@@ -63,7 +63,7 @@ sudo systemctl list-timers moit-retention.timer
    ```
 
 2. 서버에 SSM Agent를 설치하고 스택 출력 `NodeRoleName`으로 하이브리드 활성화(`aws ssm create-activation --registration-limit 1`)를 발급해 등록한다. 등록된 노드(`mi-…`)에는 `aws ssm add-tags-to-resource --resource-type ManagedInstance`로 `moit-environment=<환경>` 태그를 붙인다.
-3. 서버에 `deploy.sh`를 `/opt/moit/bin/deploy.sh`(`root:root`, `0750`)로 설치하고 `/etc/moit/migrate.env`(`root:root`, `0600`)를 준비한다. 배포 스크립트가 변경되면 배포 전에 서버에도 다시 설치한다. `MOIT_HEALTH_URL`을 따로 지정했다면 `/api/trpc/configuration`을 사용한다. tRPC 도입 전 릴리스로 롤백할 때는 해당 릴리스의 헬스 체크 경로를 사용한다.
+3. 서버에 `deploy.sh`를 `/opt/moit/bin/deploy.sh`(`root:root`, `0750`)로 설치하고 `/etc/moit/migrate.env`(`root:root`, `0600`)를 준비한다. 앱 릴리스는 서버에 설치된 스크립트를 교체하지 않는다. 롤백 대상까지 oRPC를 지원하면 최신 스크립트로 교체한다(curl 7.71 이상). `MOIT_HEALTH_URL`을 따로 지정했다면 `/api/orpc/configuration`을 사용한다. 직전 릴리스가 tRPC라면 전환 중에는 양쪽 모두 지원하는 `/api/trpc/configuration`으로 검사한다. 이 경로는 설정 조회의 HTTP 상태 확인용이며 새 릴리스의 응답 형식은 oRPC다.
 4. GitHub Environment(`staging`, `production`)에 변수 `AWS_REGION`, `AWS_DEPLOY_ROLE_ARN`, `ARTIFACT_BUCKET`, `SSM_DOCUMENT`, `SSM_INSTANCE_ID`, `APP_URL`을 등록하고, `production`에는 필수 승인자를 지정한다.
 5. 앱 정지가 필요한 마이그레이션([회고 저장소 이전](../../backend/db/migrations/011_reflections_to_comments.sql) 등)이 포함된 릴리스는 자동 배포하지 않는다. [서버 설치](#서버-설치) 절차대로 서비스를 멈추고 수동 적용한 뒤 `migrate=false` 옵션으로 배포한다.
 
@@ -71,7 +71,7 @@ sudo systemctl list-timers moit-retention.timer
 
 - 서비스가 재시작 한도에 도달하거나 일일 삭제 작업이 실패하면 경보를 전송한다. 서비스와 삭제 작업 로그는 보관 기한이 적용된 `journalctl -u moit -u moit-retention`으로 확인한다.
 - 인증 메일 발송 실패는 `MAIL_UNAVAILABLE`로 기록하고 SMTP 오류 분류가 있으면 `MAIL_UNAVAILABLE_EAUTH`(인증 실패)처럼 뒤에 붙인다. 이 기록은 경보를 전송하지 않으므로 로그인 장애가 접수되면 먼저 확인한다.
-- 배포 직후에는 `/api/trpc/configuration`의 HTTPS 응답과 가입 차단 상태를 확인한다. 문제가 발생하면 `/opt/moit/current`를 직전 호환 릴리스로 되돌려 재시작하며, [서버 설치](#서버-설치)에 명시된 롤백 제한을 준수한다.
+- 배포 직후에는 `/api/orpc/configuration`의 HTTPS 응답과 가입 차단 상태를 확인한다. 문제가 발생하면 `/opt/moit/current`를 직전 호환 릴리스로 되돌려 재시작하며, [서버 설치](#서버-설치)에 명시된 롤백 제한을 준수한다.
 
 ## 스테이징 합성 계정 시연
 
@@ -85,5 +85,5 @@ sudo systemctl list-timers moit-retention.timer
      /usr/bin/node --conditions=react-server --import tsx backend/scripts/demo.ts --seed-only
    ```
 
-3. `/api/trpc/configuration` 응답의 `result.data`에서 `registrationAvailable`이 참이고 `demoAccounts`가 4개인지 확인한다. `/login`에서 학생·담당자 각각 화면에 표시된 OTP로 로그인해 역할별 홈을 확인한다.
+3. `/api/orpc/configuration` 응답의 `json`에서 `registrationAvailable`이 참이고 `demoAccounts`가 4개인지 확인한다. `/login`에서 학생·담당자 각각 화면에 표시된 OTP로 로그인해 역할별 홈을 확인한다.
 4. 실제 학교 이메일 인증은 별도 운영 환경에서 연다. 앱의 `DEMO_LOGIN=false`와 운영 전용 DB·인증 비밀을 사용한다. [첫 테스트 초기 설정과 실제 고지](operations.md#첫-테스트-운영값)를 적용하고, [출시 조건](../features/common.md#출시-조건)과 OTP 메일 수신을 검증한 뒤 가입을 연다. 시연 종료 후 스테이징 합성 데이터를 폐기한다.
