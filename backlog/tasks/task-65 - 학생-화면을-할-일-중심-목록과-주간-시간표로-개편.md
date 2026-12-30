@@ -1,15 +1,18 @@
 ---
 id: TASK-65
 title: 학생 화면을 할 일 중심 목록과 주간 시간표로 개편
-status: In progress
+status: In review
 assignee: []
 created_date: '2026-12-30T05:06:32Z'
-updated_date: '2026-12-30T05:38:37Z'
+updated_date: '2026-12-30T08:42:08Z'
 field_updated_at:
-  content: '2026-12-30T05:38:37.374Z'
+  status: '2026-12-30T08:42:08.467Z'
+  content: '2026-12-30T08:42:08.467Z'
 labels:
   - SB
 dependencies: []
+references:
+  - https://github.com/capstone-30/gd-moit/pull/15
 documentation:
   - docs/features/design.md
   - docs/features/student.md
@@ -67,6 +70,15 @@ workflow_history:
     status: In progress
   - at: '2026-12-30T05:30:48Z'
     checked: {ac: [1, 2, 3, 4, 5, 6]}
+  - at: '2026-12-30T07:07:25Z'
+    from: In progress
+    status: In review
+  - at: '2026-12-30T08:37:21Z'
+    from: In review
+    status: In progress
+  - at: '2026-12-30T08:42:08Z'
+    from: In progress
+    status: In review
 ---
 
 ## Description
@@ -95,4 +107,6 @@ workflow_history:
 
 <!-- SECTION:NOTES:BEGIN -->
 기준일 2026-12-30. 테스트 전용 DB에서 백엔드 71건·프런트엔드 65건, 린트, 타입 검사, 프로덕션 빌드 통과. 변경 파일 포맷 통과, 변경하지 않은 파일은 Windows 줄바꿈 차이만 있어 원격 CI로 판정한다. 화면 확인 결과는 docs/development/verification.md 최신 판정에 기록했다. 개편 중 발견한 기존 문제인 동의를 유지한 저장에도 삭제 확인 창이 뜨던 조건을 함께 고쳤다. 미확인: mise가 없어 문서 검사, 실기기, 스크린리더, 원격 CI.
+
+PR #15 후속 수정으로 가능 시간 미등록 행 표시·접근성 문구, 주관 모임 홈의 장소 표기, 내 정보 팝업 닫기 확인을 반영했다. docs/features/design.md와 함께 갱신했으며 PostgreSQL 18.7 테스트 DB에서 백엔드 72개·프런트엔드 79개 테스트, mise run check와 mise run build를 통과했다. 브라우저·스크린리더 수동 검증은 수행하지 않았다.
 <!-- SECTION:NOTES:END -->
