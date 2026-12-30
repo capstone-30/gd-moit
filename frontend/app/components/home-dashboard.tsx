@@ -259,14 +259,16 @@ export default function HomeDashboard() {
         <HomeMeetings
           id="home-pending-title"
           title="시간을 정할 모임"
-          count={pending.length}
+          count={meetings.data?.pendingCount}
           href="/meetings/manage"
           state={meetings}
           items={pending
             .slice(0, 3)
             .map((m) => <MeetingRow key={m.id} meeting={m} managed compact />)}
           empty={
-            joined.length ? (
+            meetings.data?.pendingCount ? (
+              <p>시간을 정할 모임은 전체 보기에서 확인하세요.</p>
+            ) : joined.length ? (
               <p>참여한 모임의 시간이 모두 정해졌어요.</p>
             ) : (
               <>

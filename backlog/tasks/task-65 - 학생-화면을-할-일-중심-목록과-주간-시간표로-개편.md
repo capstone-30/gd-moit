@@ -4,10 +4,10 @@ title: 학생 화면을 할 일 중심 목록과 주간 시간표로 개편
 status: In review
 assignee: []
 created_date: '2026-12-30T05:06:32Z'
-updated_date: '2026-12-30T08:42:08Z'
+updated_date: '2026-12-30T12:10:40Z'
 field_updated_at:
   status: '2026-12-30T08:42:08.467Z'
-  content: '2026-12-30T08:42:08.467Z'
+  content: '2026-12-30T12:10:40.002Z'
 labels:
   - SB
 dependencies: []
@@ -109,4 +109,6 @@ workflow_history:
 기준일 2026-12-30. 테스트 전용 DB에서 백엔드 71건·프런트엔드 65건, 린트, 타입 검사, 프로덕션 빌드 통과. 변경 파일 포맷 통과, 변경하지 않은 파일은 Windows 줄바꿈 차이만 있어 원격 CI로 판정한다. 화면 확인 결과는 docs/development/verification.md 최신 판정에 기록했다. 개편 중 발견한 기존 문제인 동의를 유지한 저장에도 삭제 확인 창이 뜨던 조건을 함께 고쳤다. 미확인: mise가 없어 문서 검사, 실기기, 스크린리더, 원격 CI.
 
 PR #15 후속 수정으로 가능 시간 미등록 행 표시·접근성 문구, 주관 모임 홈의 장소 표기, 내 정보 팝업 닫기 확인을 반영했다. docs/features/design.md와 함께 갱신했으며 PostgreSQL 18.7 테스트 DB에서 백엔드 72개·프런트엔드 79개 테스트, mise run check와 mise run build를 통과했다. 브라우저·스크린리더 수동 검증은 수행하지 않았다.
+
+PR #15 검토 반영. 학생 홈에서 최근 50개 범위 밖의 미확정 모임도 전체 수에 포함하고 모임 관리로 안내한다. PostgreSQL 18.7 테스트 DB로 mise run check(백엔드 72개, 프런트엔드 79개), 포맷 검사와 빌드 통과.
 <!-- SECTION:NOTES:END -->

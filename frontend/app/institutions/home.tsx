@@ -286,7 +286,7 @@ export default function InstitutionHome() {
               ? `공지는 한 번에 ${noticeMeetingLimit}개 모임까지 보낼 수 있어요. 나머지 모임에는 따로 보내 주세요.`
               : undefined
           }
-          canRequireDocuments={false}
+          stage={notice.stage}
           onTargetsMissing={() => retarget(notice.stage)}
           onClose={() => setNotice(null)}
           onPublished={() => {

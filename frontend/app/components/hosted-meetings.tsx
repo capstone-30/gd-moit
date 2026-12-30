@@ -101,7 +101,7 @@ type ProjectNotice = Notice & {
   submissionSummary?: { total: number; completed: number };
 };
 
-// 대상 중 사라진 모임이 있으면 서버는 어느 모임에도 게시하지 않는다.
+// 대상 모임이 바뀌면 서버는 어느 모임에도 게시하지 않는다.
 // 이때 onTargetsMissing이 대상을 다시 불러오고, 반환한 문구를 오류로 안내한다.
 export async function publishToMeetings(
   input: Parameters<typeof rpc.hostedMeetings.publish.mutate>[0],
@@ -114,7 +114,7 @@ export async function publishToMeetings(
     if (
       !onTargetsMissing ||
       !(error instanceof RequestError) ||
-      error.code !== "NOT_FOUND"
+      (error.code !== "NOT_FOUND" && error.code !== "STATE_CONFLICT")
     )
       throw cause;
     throw new RequestError(await onTargetsMissing(), error.status, error.code);
@@ -126,7 +126,7 @@ export function NoticeForm({
   initial,
   selected,
   note,
-  canRequireDocuments = true,
+  stage,
   clear,
   onBusy,
   dirty,
@@ -140,7 +140,7 @@ export function NoticeForm({
   // 대상 모임의 ID와 이름
   selected: Record<string, string>;
   note?: string;
-  canRequireDocuments?: boolean;
+  stage?: "waiting" | "unscheduled";
   clear: () => void;
   onBusy: (busy: boolean) => void;
   dirty: boolean;
@@ -210,7 +210,10 @@ export function NoticeForm({
               );
             }
           } else {
-            await publishToMeetings({ ...body, meetingIds }, onTargetsMissing);
+            await publishToMeetings(
+              { ...body, meetingIds, stage },
+              onTargetsMissing,
+            );
           }
         }
         clear();
@@ -240,7 +243,7 @@ export function NoticeForm({
         maxLength={5000}
         defaultValue={initial?.body}
       />
-      {canRequireDocuments && (
+      {!stage && (
         <label className="check-line">
           <input
             type="checkbox"
@@ -292,7 +295,7 @@ export function NoticeDialog({
   onPublished: () => void;
 } & Pick<
   Parameters<typeof NoticeForm>[0],
-  "projectId" | "selected" | "note" | "canRequireDocuments" | "onTargetsMissing"
+  "projectId" | "selected" | "note" | "stage" | "onTargetsMissing"
 >) {
   const { close, confirmation, busy, ...form } = useFormDialog(onClose);
   return (

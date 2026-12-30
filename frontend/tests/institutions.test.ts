@@ -486,13 +486,13 @@ test("프로젝트 공지는 대상 모임과 수정 기능을 제공하고 기�
 });
 
 test("여러 모임에 보내는 안내 공지는 대상을 밝히고 제출 요구를 바꾸지 않는다", () => {
-  const render = (count: number, canRequireDocuments?: boolean) =>
+  const render = (count: number, stage?: "waiting") =>
     renderToStaticMarkup(
       createElement(NoticeForm, {
         selected: Object.fromEntries(
           Array.from({ length: count }, (_, i) => [`m${i}`, `${i + 1}조`]),
         ),
-        canRequireDocuments,
+        stage,
         clear: () => {},
         onBusy: () => {},
         dirty: false,
@@ -501,7 +501,7 @@ test("여러 모임에 보내는 안내 공지는 대상을 밝히고 제출 요
     );
   assert.match(render(1), />이 모임에 공지 게시</);
   assert.match(render(1), /이 공지로 제출 서류 설정/);
-  const many = render(12, false);
+  const many = render(12, "waiting");
   assert.match(many, />모임 12개에 공지 게시</);
   assert.match(many, /대상 모임 12개: 1조, .*10조 외 2개/);
   assert.doesNotMatch(many, /11조|제출 서류 설정|type="checkbox"/);

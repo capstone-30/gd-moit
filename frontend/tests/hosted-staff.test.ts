@@ -278,7 +278,7 @@ test("전체 모임은 주소에 남은 단계를 고른 상태로 연다", () =
   assert.deepEqual(checked("stage=unknown"), ["전체"]);
 });
 
-test("대상 모임이 사라져 게시하지 못하면 대상을 다시 불러오고 바뀐 사실을 알린다", async () => {
+test("대상 모임이 바뀌어 게시하지 못하면 대상을 다시 불러오고 바뀐 사실을 알린다", async () => {
   const original = globalThis.fetch;
   const input = { meetingIds: ["a", "b"], title: "안내", body: "내용" };
   let failure = { code: "NOT_FOUND", status: 404 };
@@ -287,8 +287,12 @@ test("대상 모임이 사라져 게시하지 못하면 대상을 다시 불러�
     reloaded += 1;
     return "대상 모임이 바뀌었습니다.";
   };
-  globalThis.fetch = async () =>
-    Response.json(
+  globalThis.fetch = async (url, options) => {
+    if (String(url).includes("auth.csrf"))
+      return Response.json({ result: { data: { csrfToken: "test" } } });
+    if (failure.status === 409)
+      assert.equal(JSON.parse(String(options?.body)).stage, "waiting");
+    return Response.json(
       {
         error: {
           message: "서버 오류 문구",
@@ -298,6 +302,7 @@ test("대상 모임이 사라져 게시하지 못하면 대상을 다시 불러�
       },
       { status: failure.status },
     );
+  };
   try {
     await assert.rejects(publishToMeetings(input, reload), (error) => {
       assert.ok(error instanceof RequestError);
@@ -305,10 +310,16 @@ test("대상 모임이 사라져 게시하지 못하면 대상을 다시 불러�
       return true;
     });
     assert.equal(reloaded, 1);
+    failure = { code: "STATE_CONFLICT", status: 409 };
+    await assert.rejects(
+      publishToMeetings({ ...input, stage: "waiting" }, reload),
+      /대상 모임이 바뀌었습니다/,
+    );
+    assert.equal(reloaded, 2);
     // 다른 오류에서는 대상을 바꾸지 않고 원래 문구를 보여 준다.
     failure = { code: "RATE_LIMITED", status: 429 };
     await assert.rejects(publishToMeetings(input, reload), /서버 오류 문구/);
-    assert.equal(reloaded, 1);
+    assert.equal(reloaded, 2);
   } finally {
     globalThis.fetch = original;
   }

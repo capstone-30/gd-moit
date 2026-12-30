@@ -2165,6 +2165,13 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
         ]);
 
         await moveTo(first, -2);
+        const scheduleReminder = await mutate("hostedMeetings.publish", staff, {
+          stage: "unscheduled",
+          meetingIds: [...plogging.ids, ...general.ids],
+          title: "일정 안내",
+          body: "일정을 정해 주세요.",
+        });
+        assert.equal(scheduleReminder.status, 409);
         await moveTo(second, -5);
         await moveTo(third, 0);
         // 요구 서류가 없는 모임은 활동일이 지나면 완료다.
@@ -2216,6 +2223,34 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
         await submit(users[1], second);
         await submit(users[0], third);
         await submit(users[1], third);
+        const reminder = {
+          stage: "waiting",
+          meetingIds: [first, second],
+          title: "제출 안내",
+          body: "서류를 제출해 주세요.",
+        };
+        assert.equal(
+          (await mutate("hostedMeetings.publish", staff, reminder)).status,
+          409,
+        );
+        assert.equal(
+          (
+            await pool.query(
+              "SELECT id FROM hosted_notices WHERE meeting_id=$1 AND title=$2",
+              [first, reminder.title],
+            )
+          ).rowCount,
+          0,
+        );
+        assert.equal(
+          (
+            await mutate("hostedMeetings.publish", staff, {
+              ...reminder,
+              meetingIds: [first],
+            })
+          ).status,
+          200,
+        );
         const after = await overview();
         assert.deepEqual(after.stages, {
           waiting: 1,
@@ -4383,6 +4418,7 @@ test("실제 PostgreSQL tRPC 계약·동시성·삭제", {
           users[4],
         );
         assert.equal(first.data.length, 1);
+        assert.equal(first.pendingCount, 2);
         assert.ok(first.nextCursor);
         const second = await query(
           "meetings.list",

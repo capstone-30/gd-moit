@@ -27,7 +27,7 @@ export async function listMeetings(
       p.limit + 1,
     ])
   ).rows;
-  return paginate(rows, p, (m) =>
+  const page = paginate(rows, p, (m) =>
     meetingSummary(m, {
       memberCount: m.member_count,
       isMember: m.is_member,
@@ -38,6 +38,12 @@ export async function listMeetings(
           !m.has_conflict),
     }),
   );
+  return {
+    ...page,
+    ...(filter.membership === "joined" && !p.after
+      ? { pendingCount: rows[0]?.pending_count ?? 0 }
+      : {}),
+  };
 }
 export async function comments(db: DB, actor: Actor, id: string, p: Page) {
   await getMeeting(db, actor, id);

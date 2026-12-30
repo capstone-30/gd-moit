@@ -177,6 +177,13 @@ test("서류별 제출과 공지의 제출 설정은 생략·거짓·빈 목록�
     title: "안내",
     body: "본문",
   };
+  assert.throws(() =>
+    hostedNotice({
+      ...notice,
+      stage: "unscheduled",
+      documentRequirements: { activity: true, expenses: false },
+    }),
+  );
   for (const documentRequirements of [
     { activity: true, expenses: false },
     { activity: false, expenses: true },

@@ -372,6 +372,7 @@ export async function publishNotice(
   actor: Actor,
   input: {
     meetingIds: string[];
+    stage?: "waiting" | "unscheduled";
     title: string;
     body: string;
     documentRequirements?: DocumentRequirements;
@@ -390,6 +391,16 @@ export async function publishNotice(
     404,
     "NOT_FOUND",
   );
+  if (input.stage) {
+    const current = (await overview(db, actor))[input.stage];
+    const selected = new Set(input.meetingIds);
+    requireThat(
+      current.length === selected.size &&
+        current.every((m) => selected.has(m.id)),
+      409,
+      "STATE_CONFLICT",
+    );
+  }
   const { rows } = await db.hostedMeetings.createNotice([
     input.meetingIds,
     input.title,

@@ -4,10 +4,10 @@ title: 담당자 화면을 할 일 중심 홈과 모임 현황표로 개편
 status: In review
 assignee: []
 created_date: '2026-12-30T06:04:43Z'
-updated_date: '2026-12-30T08:42:08Z'
+updated_date: '2026-12-30T12:10:40Z'
 field_updated_at:
   status: '2026-12-30T08:42:08.552Z'
-  content: '2026-12-30T08:42:08.552Z'
+  content: '2026-12-30T12:10:40.088Z'
 labels:
   - SB
 dependencies: []
@@ -113,4 +113,6 @@ workflow_history:
 기준일 2026-12-30. 테스트 전용 DB에서 백엔드 72건·프런트엔드 72건, 린트, 타입 검사, 프로덕션 빌드 통과. 변경 파일 포맷 통과. 화면 확인 결과는 docs/development/verification.md 최신 판정에 기록했다. 여러 모임에 배정된 학생은 모임마다 세므로 화면에서는 학생 대신 참여자라고 적는다. 홈의 안내 공지는 활동이 다른 모임에 함께 가므로 제출 요구를 바꾸지 않는다. 미확인: mise가 없어 문서 검사, 실기기, 스크린리더, 원격 CI.
 
 PR #15 후속 수정으로 담당자 목록의 서버 정렬·커서, 학교 시간대 표시, CSS, 빈 참여자 표시, 일괄 공지 쿼리와 빈 프로젝트의 공지 버튼을 수정했다. docs/features/institution.md 및 docs/api/README.md와 함께 갱신했다. PostgreSQL 18.7 테스트 DB에서 016 마이그레이션을 적용했고 60개 모임의 페이지 순서와 서류 대기 순서를 포함한 mise run check 및 mise run build가 통과했다.
+
+PR #15 검토 반영. 게시 시점에 단계별 공지 대상을 다시 확인하고 대상이 달라지면 게시를 중단한다. 일정 확정과 제출 완료 회귀 검증 포함. PostgreSQL 18.7 테스트 DB로 mise run check(백엔드 72개, 프런트엔드 79개), 포맷 검사와 빌드 통과.
 <!-- SECTION:NOTES:END -->

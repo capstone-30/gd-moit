@@ -6,6 +6,7 @@ type MeetingListRow = MeetingSummaryRow & {
   is_member: boolean;
   is_overlapping: boolean;
   has_conflict: boolean;
+  pending_count: number;
   cursor_rank: number;
   cursor_at: string;
 };
@@ -156,7 +157,7 @@ export function repositories(client: Pick<PoolClient, "query">) {
       listVisibleMeetings: (values: unknown[]) =>
         client.query<MeetingListRow>(
           `WITH visible AS (
-      SELECT m.id,m.created_at,ms.member_count,ms.is_member,
+      SELECT m.id,m.created_at,m.state,ms.member_count,ms.is_member,
         CASE WHEN m.state='confirmed' THEN coalesce(m.confirmed_slot=ANY(mine.slots),false)
         ELSE EXISTS(SELECT 1 FROM meeting_members mm
           JOIN availability a ON a.user_id=mm.user_id AND a.term_id=m.term_id CROSS JOIN LATERAL unnest(a.slots) AS shared(slot)
@@ -170,14 +171,15 @@ export function repositories(client: Pick<PoolClient, "query">) {
       AND ($4::text='all' OR ms.is_member=($4='joined'))
       AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=$3 AND b.blocked_id=m.host_id) OR (b.blocked_id=$3 AND b.blocker_id=m.host_id))
     ), ranked AS (
-      SELECT *,CASE WHEN $4='unjoined' AND NOT is_overlapping THEN 1 ELSE 0 END AS cursor_rank FROM visible
+      SELECT *, (count(*) FILTER (WHERE state<>'confirmed') OVER ())::integer AS pending_count,
+        CASE WHEN $4='unjoined' AND NOT is_overlapping THEN 1 ELSE 0 END AS cursor_rank FROM visible
     ), page AS (
       SELECT * FROM ranked WHERE $5::timestamptz IS NULL OR cursor_rank>$7::integer
         OR (cursor_rank=$7 AND (created_at,id)<($5::timestamptz,$6::uuid))
       ORDER BY cursor_rank,created_at DESC,id DESC LIMIT $8
     )
     SELECT m.id,m.topic,m.type,m.place_id,p.name AS place_name,m.capacity,m.state,m.confirmed_date,m.confirmed_slot,
-      m.confirmation_source,m.expires_at,m.version,page.member_count,page.is_member,page.is_overlapping,page.cursor_rank,
+      m.confirmation_source,m.expires_at,m.version,page.member_count,page.is_member,page.is_overlapping,page.cursor_rank,page.pending_count,
       EXISTS(SELECT 1 FROM blocks b JOIN meeting_members mm ON mm.meeting_id=m.id
         WHERE (b.blocker_id=$3 AND b.blocked_id=mm.user_id) OR (b.blocked_id=$3 AND b.blocker_id=mm.user_id)) AS has_conflict,
       to_char(m.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at
