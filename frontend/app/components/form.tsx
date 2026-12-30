@@ -39,7 +39,6 @@ export function Form({
   onBusy,
   dirty: controlledDirty,
   onDirtyChange,
-  submitContent,
   confirmation,
 }: {
   confirmation?: {
@@ -49,7 +48,6 @@ export function Form({
   } | null;
   children: ReactNode;
   submit: (form: FormData) => Promise<unknown>;
-  submitContent?: ReactNode;
   label?: string;
   successMessage?: string;
   danger?: boolean;
@@ -142,14 +140,6 @@ export function Form({
     setDirty(true);
     setStatus((value) => (value === "success" ? "idle" : value));
   }
-  const submitButton = (
-    <button
-      className={`button${danger ? " danger" : secondary ? "" : " primary"}`}
-      type="submit"
-    >
-      {busy ? "처리 중…" : label}
-    </button>
-  );
   return (
     <>
       <form
@@ -165,14 +155,12 @@ export function Form({
               변경한 내용이 있습니다. 저장해 반영해주세요.
             </p>
           )}
-          {submitContent ? (
-            <div className="form-submit-panel">
-              {submitContent}
-              {submitButton}
-            </div>
-          ) : (
-            submitButton
-          )}
+          <button
+            className={`button${danger ? " danger" : secondary ? "" : " primary"}`}
+            type="submit"
+          >
+            {busy ? "처리 중…" : label}
+          </button>
         </fieldset>
         <Feedback error={error} />
         <p className="feedback success-message" role="status">

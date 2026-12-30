@@ -12,7 +12,7 @@ import { formatTimestamp } from "../app/components/calendar";
 import {
   HostedActivityCover,
   HostedActivityPoster,
-} from "../app/components/hosted-activity-cards";
+} from "../app/components/hosted-activity-poster";
 
 // 이탈 가드는 window.confirm과 Navigation API만 사용하므로 테스트마다 가짜 window를 둔다.
 function fakeWindow(answer: boolean) {

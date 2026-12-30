@@ -1,4 +1,4 @@
-import { HostedProjectManager } from "../../components/hosted-meetings";
+import { HostedProjectManager } from "../../components/hosted-projects";
 import { requireAccount } from "../../components/server-session";
 
 export const metadata = { title: "프로젝트 관리" };

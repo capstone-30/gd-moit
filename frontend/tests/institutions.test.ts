@@ -3,6 +3,10 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+  SubmissionList,
+  submissionHeadline,
+} from "../app/components/hosted-meeting-manager";
+import {
   NoticeCard,
   NoticeForm,
   ProjectNotices,
@@ -92,12 +96,12 @@ test("기관 지표는 합성 데이터이며 평가 점수·고유 인원으로
 import { documentsComplete } from "../../shared/activity-documents";
 import { hostedActivities } from "../../shared/hosted-activities";
 import { schoolDate } from "../app/components/calendar";
-import { QueryProvider } from "../app/components/trpc";
 import {
   DocumentRequirementsSummary,
   Notices,
   ReportForm,
 } from "../app/components/hosted-meetings";
+import { QueryProvider } from "../app/components/trpc";
 
 test("템플릿 기본 서류와 현재 요구에 따른 완료 상태를 구분한다", () => {
   assert.deepEqual(hostedActivities.general.requirements, {
@@ -136,32 +140,20 @@ test("템플릿 기본 서류와 현재 요구에 따른 완료 상태를 구분
   );
   assert.match(html, /활동비 사용 내역서/);
   assert.doesNotMatch(html, /활동 보고서/);
-  const props = {
-    id: "m",
-    read: { meetingId: "m" } as const,
-    reload: () => {},
-  };
-  const staff = renderToStaticMarkup(
-    createElement(
-      QueryProvider,
-      null,
-      createElement(Notices, {
-        ...props,
-        institution: true,
-        publish: props.read,
-      }),
-    ),
+  const notices = (onRefresh?: () => void) =>
+    renderToStaticMarkup(
+      createElement(
+        QueryProvider,
+        null,
+        createElement(Notices, { id: "m", onRefresh }),
+      ),
+    );
+  assert.doesNotMatch(notices(), /공지 새로고침/);
+  assert.match(
+    notices(() => {}),
+    /공지 새로고침/,
   );
-  const student = renderToStaticMarkup(
-    createElement(
-      QueryProvider,
-      null,
-      createElement(Notices, { ...props, institution: false }),
-    ),
-  );
-  assert.match(staff, /aria-label="공지사항 작성"/);
-  assert.doesNotMatch(staff, /공지사항 수정|공지 새로고침/);
-  assert.doesNotMatch(student, /aria-label="공지사항 작성"/);
+  assert.doesNotMatch(notices(), /공지사항 (?:작성|수정|삭제)/);
   const project = renderToStaticMarkup(
     createElement(
       QueryProvider,
@@ -263,7 +255,7 @@ test("학생 제출 양식은 비활성 서류를 숨기고 입력을 보존하�
   }
 });
 
-test("서류 제출 공지는 요구 서류별 완료 상태와 담당자 전용 다운로드를 제공한다", () => {
+test("담당자 제출 현황은 요구 서류별 상태와 제출한 서류 열람을 제공한다", () => {
   const documents = {
     activitySubmitted: true,
     expensesSubmitted: false,
@@ -278,39 +270,69 @@ test("서류 제출 공지는 요구 서류별 완료 상태와 담당자 전용
     { userId: "a", memberNo: 1, documents: null },
     { userId: "b", memberNo: 2, documents },
   ];
-  const notice = {
-    id: "n",
-    title: "서류 안내",
-    body: "제출해주세요",
-    createdAt: "2026-10-25",
-    documentRequirements: { activity: true, expenses: false },
-  };
-  const render = (
-    requirements: typeof notice.documentRequirements | null,
-    staff = true,
-  ) =>
+  const render = (activity: boolean, expenses: boolean) =>
     renderToStaticMarkup(
-      createElement(NoticeCard, {
-        notice: { ...notice, documentRequirements: requirements },
+      createElement(SubmissionList, {
         meetingId: "m",
-        members: staff ? members : undefined,
+        requirements: { activity, expenses },
+        members,
+        timezone: "UTC",
       }),
-    );
-  const html = render(notice.documentRequirements);
-  assert.match(html, /aria-label="2명 중 1명 제출 완료"/);
-  assert.match(html, /참여자 1 · 미제출 서류 있음/);
-  assert.match(html, /참여자 2 · 제출 완료/);
-  assert.match(html, /활동 보고서 CSV/);
-  assert.match(
-    render({ activity: true, expenses: true }),
-    /2명 중 0명 제출 완료/,
+    )
+      .split(/(?=<strong>참여자 )/)
+      .slice(1);
+  const [none, submitted] = render(true, true);
+  assert.match(none, /아직 낸 서류가 없어요/);
+  assert.match(none, /보고서 미제출.*내역서 미제출/);
+  assert.doesNotMatch(none, /<dialog|CSV/);
+  assert.match(submitted, /보고서 제출.*내역서 미제출/);
+  assert.match(submitted, /활동 보고서 CSV/);
+  assert.doesNotMatch(render(true, false).join(""), /내역서 (?:미제출|제출)/);
+  // 제출 요구를 해제해도 이미 받은 서류는 볼 수 있다.
+  const released = render(false, false);
+  assert.doesNotMatch(released.join(""), /미제출/);
+  assert.match(released[1], /활동 보고서 CSV/);
+  const headline = (
+    date: string | null,
+    requirements: { activity: boolean; expenses: boolean },
+    list: typeof members = members,
+  ) =>
+    submissionHeadline({
+      date,
+      today: "2026-10-26",
+      requirements,
+      members: list,
+    }).title;
+  const report = { activity: true, expenses: false },
+    both = { activity: true, expenses: true };
+  assert.equal(headline("2026-10-25", report), "2명 중 1명이 서류를 다 냈어요");
+  assert.equal(
+    headline("2026-10-25", report, [members[1]]),
+    "1명 모두 서류를 다 냈어요",
   );
-  for (const r of [null, { activity: false, expenses: false }])
-    assert.doesNotMatch(render(r), /제출 완료|활동 보고서 CSV/);
-  assert.doesNotMatch(
-    render(notice.documentRequirements, false),
-    /참여자 2|활동 보고서 CSV/,
+  assert.equal(
+    headline("2026-10-25", both),
+    "아직 서류를 다 낸 참여자가 없어요",
   );
+  assert.equal(
+    submissionHeadline({
+      date: "2026-10-26",
+      requirements: both,
+      members,
+    }).title,
+    "서류 제출 현황",
+  );
+  assert.equal(
+    headline("2026-10-26", both),
+    "아직 서류를 다 낸 참여자가 없어요",
+  );
+  assert.equal(headline("2026-10-27", both), "활동을 앞두고 있어요");
+  assert.equal(headline(null, both), "아직 활동 일정을 안 정했어요");
+  assert.equal(
+    headline("2026-10-25", { activity: false, expenses: false }),
+    "지금 받는 서류가 없어요",
+  );
+  assert.equal(headline("2026-10-25", both, []), "지금은 참여자가 없어요");
 });
 
 test("프로젝트 공지는 대상 모임과 수정 기능을 제공하고 기존 내용을 수정 양식에 보존한다", () => {
@@ -335,9 +357,7 @@ test("프로젝트 공지는 대상 모임과 수정 기능을 제공하고 기�
   assert.match(html, /대상 모임: 첫 모임/);
   assert.match(html, /aria-label="공지사항 수정"/);
   assert.match(html, /aria-label="공지사항 삭제"/);
-  const readOnly = renderToStaticMarkup(
-    createElement(NoticeCard, { notice, meetingId: "m" }),
-  );
+  const readOnly = renderToStaticMarkup(createElement(NoticeCard, { notice }));
   assert.doesNotMatch(
     readOnly,
     /aria-label="공지사항 수정"|aria-label="공지사항 삭제"/,
@@ -358,6 +378,28 @@ test("프로젝트 공지는 대상 모임과 수정 기능을 제공하고 기�
   assert.match(form, />기존 본문<\/textarea>/);
   assert.match(form, /name="requireActivity" checked=""/);
   assert.doesNotMatch(form, /name="requireExpenses" checked=""/);
+});
+
+test("여러 모임에 보내는 안내 공지는 대상을 밝히고 제출 요구를 바꾸지 않는다", () => {
+  const render = (count: number, canRequireDocuments?: boolean) =>
+    renderToStaticMarkup(
+      createElement(NoticeForm, {
+        selected: Object.fromEntries(
+          Array.from({ length: count }, (_, i) => [`m${i}`, `${i + 1}조`]),
+        ),
+        canRequireDocuments,
+        clear: () => {},
+        onBusy: () => {},
+        dirty: false,
+        onDirtyChange: () => {},
+      }),
+    );
+  assert.match(render(1), />이 모임에 공지 게시</);
+  assert.match(render(1), /이 공지로 제출 서류 설정/);
+  const many = render(12, false);
+  assert.match(many, />모임 12개에 공지 게시</);
+  assert.match(many, /대상 모임 12개: 1조, .*10조 외 2개/);
+  assert.doesNotMatch(many, /11조|제출 서류 설정|type="checkbox"/);
 });
 
 test("프로젝트 제출 공지는 전체 대상 합계를 표시하고 일반 공지는 숨긴다", () => {

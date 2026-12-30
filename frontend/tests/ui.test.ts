@@ -27,7 +27,10 @@ import {
 } from "../app/components/coordination-suggestions";
 import { loadAccountContext } from "../app/components/data";
 import { DateSlotFields } from "../app/components/date-slot-fields";
-import { HostedMeetingCard } from "../app/components/hosted-meetings";
+import {
+  StaffMeetingRow,
+  SubmissionSummary,
+} from "../app/components/hosted-status";
 import { HostedMeetingRow, MeetingRow } from "../app/components/list-rows";
 import { groupByState } from "../app/components/managed-meetings";
 import { JoinGuidance, Participant } from "../app/components/meeting";
@@ -588,6 +591,13 @@ test("주관 모임은 역할별 목적지로 연결하고 다른 사람의 제�
     ),
     /공개 장소.*서류 제출 전/,
   );
+  const empty = renderToStaticMarkup(
+    createElement(SubmissionSummary, {
+      meeting: { ...meeting, memberCount: 0, submittedCount: 0 },
+    }),
+  );
+  assert.match(empty, /참여자 없음/);
+  assert.doesNotMatch(empty, /0\/0명/);
   const documentRequirements = { activity: true, expenses: false };
   assert.match(
     row({ documentRequirements, documentsSubmitted: false }),
@@ -597,30 +607,24 @@ test("주관 모임은 역할별 목적지로 연결하고 다른 사람의 제�
     row({ documentRequirements, documentsSubmitted: true }),
     /서류 제출 완료/,
   );
-  const render = (
-    props: Partial<ComponentProps<typeof HostedMeetingCard>> = {},
-  ) =>
+  const staff = (props: Partial<HostedMeetingSummary> = {}) =>
     renderToStaticMarkup(
-      createElement(HostedMeetingCard, { meeting, ...props }),
+      createElement(StaffMeetingRow, {
+        meeting: { ...meeting, stage: "waiting", ...props },
+      }),
     );
-  const staff = render();
-  assert.match(staff, /대학 주관/);
-  assert.match(staff, /aria-label="정원 4명 중 3명 참여"/);
-  assert.match(staff, /href="\/institutions\/meetings\/hosted"/);
+  assert.match(staff(), /href="\/institutions\/meetings\/hosted"/);
+  // 받는 서류가 없는 모임에는 제출 인원을 적지 않는다.
+  assert.doesNotMatch(staff(), /2\/3명|제출 완료/);
+  assert.match(staff({ documentRequirements }), /3명 중 2명 제출 완료/);
+  assert.match(staff({ documentRequirements }), /서류 대기/);
   assert.doesNotMatch(
-    staff,
-    /서류 2\/3|미제출 1명|공지 대상 선택|type="checkbox"/,
+    staff({ documentRequirements, submittedCount: 0, stage: "upcoming" }),
+    /제출 완료/,
   );
   assert.match(
-    render({
-      meeting: {
-        ...meeting,
-        date: "2026-10-19",
-        slot: 101,
-        place: "공개 장소",
-      },
-    }),
-    /2026-10-19/,
+    staff({ date: "2026-10-19", slot: 101, place: "공개 장소" }),
+    /10\.19 월 1교시 · 공개 장소/,
   );
 });
 

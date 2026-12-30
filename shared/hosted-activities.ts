@@ -1,7 +1,7 @@
 export const hostedActivities = {
   general: {
-    label: "빈 템플릿",
-    description: "필요한 안내와 제출 서류를 직접 구성해요.",
+    label: "직접 구성",
+    description: "필요한 안내와 제출 서류를 나중에 정해요",
     poster: null,
     preview: null,
     requirements: { activity: false, expenses: false },
