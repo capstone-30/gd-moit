@@ -49,7 +49,7 @@
 
 ## 조회와 오류
 
-- 목록은 `limit`(기본 20, 1~50)과 `cursor`를 받아 `{data, nextCursor}`를 반환한다.
+- 목록은 `limit`(기본 20, 1~50)과 `cursor`를 받아 `{data, nextCursor}`를 반환한다. 서버가 발급한 형식이 아닌 커서는 400(`INVALID_INPUT`)으로 거절한다.
 - 응답은 `Cache-Control: no-store`를 사용한다. 오류에는 HTTP 상태, 업무 오류 코드(`data.appCode`), 요청 ID를 제공한다. 일괄 등록 오류는 1부터 시작하는 `row`를, 요청 제한 오류는 `retryAfter`와 `Retry-After` 헤더를 제공한다.
 - OTP 검증 실패는 401을 반환한다. 오입력(`OTP_INVALID`), 만료(`OTP_EXPIRED`), 5회 오입력·역할 변경·학교 또는 도메인 불일치로 폐기되거나 이미 사용한 코드(`OTP_DISCARDED`)를 구분한다.
 
