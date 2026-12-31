@@ -11,6 +11,16 @@ type CursorRow = {
   cursor_keys?: string[];
 };
 
+// 목록 쿼리가 만드는 시각(소수점 아래 6자리 UTC)과 UUID만 받는다. 형식만 맞고 없는 날짜는 DB 변환에서 실패하므로 함께 거른다.
+const cursorTime = /^(?!0000)\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,6})?Z$/,
+  cursorId = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+function isCursorTime(value: string) {
+  return (
+    cursorTime.test(value) &&
+    new Date(value).toISOString().slice(0, 19) === value.slice(0, 19)
+  );
+}
+
 export function cursor(at: string, id: string, rank?: number, keys?: string[]) {
   const bytes = new TextEncoder().encode(
     JSON.stringify({ at, id, rank, keys }),
@@ -45,10 +55,9 @@ export function cursorPage({
       );
       requireThat(
         typeof parsed.at === "string" &&
-          /^\d{4}-\d\d-\d\dT/.test(parsed.at) &&
-          !Number.isNaN(Date.parse(parsed.at)) &&
+          isCursorTime(parsed.at) &&
           typeof parsed.id === "string" &&
-          /^[0-9a-f-]{36}$/.test(parsed.id),
+          cursorId.test(parsed.id),
         400,
         "INVALID_INPUT",
       );

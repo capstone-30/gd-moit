@@ -184,6 +184,23 @@ test("입력·이메일 별칭·CSRF·커서", () => {
     }),
   );
 });
+test("DB가 읽을 수 없는 커서 시각과 ID는 DB 조회 전에 거절한다", () => {
+  const at = "2026-10-03T00:00:00.123456Z",
+    id = "00000000-0000-0000-0000-000000000001";
+  assert.deepEqual(cursorPage({ cursor: cursor(at, id) }).after, { at, id });
+  for (const [badAt, badId] of [
+    [at, "-".repeat(36)],
+    [at, "a".repeat(36)],
+    ["2026-02-31T00:00:00.000000Z", id],
+    ["2026-01-01T24:00:00.000000Z", id],
+    ["0000-01-01T00:00:00.000000Z", id],
+    ["2026-01-01T00:00", id],
+  ])
+    assert.throws(() => cursorPage({ cursor: cursor(badAt, badId) }), {
+      status: 400,
+      code: "INVALID_INPUT",
+    });
+});
 test("HTTP 오류·본문 크기 제한은 DB 전에 검사", async () => {
   const r = await handle(
     new Request("http://localhost/api/orpc/safety/report", {

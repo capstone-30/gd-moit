@@ -27,6 +27,7 @@ import {
 } from "../app/components/coordination-suggestions";
 import { loadAccountContext } from "../app/components/data";
 import { DateSlotFields } from "../app/components/date-slot-fields";
+import { isBusy, isLocked, statusAfterSubmit } from "../app/components/form";
 import {
   StaffMeetingRow,
   SubmissionSummary,
@@ -1364,4 +1365,23 @@ test("단계가 바뀐 직후의 연속 클릭만 무시하고 키보드 조작�
   assert.equal(isRepeatedClick(1, 120), true);
   assert.equal(isRepeatedClick(1, 500), false);
   assert.equal(isRepeatedClick(0, 120), false);
+});
+
+test("제출 뒤 다른 화면으로 이동하는 동안에는 다시 제출하지 못하게 한다", () => {
+  assert.equal(isBusy("submitting"), true);
+  assert.equal(isBusy(statusAfterSubmit("/meetings/manage/1")), true);
+  // 이동하지 않는 저장은 끝나는 즉시 다시 제출할 수 있다.
+  assert.equal(isBusy(statusAfterSubmit(undefined)), false);
+  assert.equal(isBusy("idle"), false);
+  assert.equal(isBusy(new Error("실패")), false);
+});
+
+test("이동하지 못한 폼은 처리 중 표시를 끝내되 다시 제출하지 못하게 한다", () => {
+  assert.equal(isBusy("stalled"), false);
+  assert.equal(isLocked("stalled"), true);
+  assert.equal(isLocked("submitting"), true);
+  assert.equal(isLocked(statusAfterSubmit("/meetings/manage/1")), true);
+  assert.equal(isLocked(statusAfterSubmit(undefined)), false);
+  assert.equal(isLocked("idle"), false);
+  assert.equal(isLocked(new Error("실패")), false);
 });
