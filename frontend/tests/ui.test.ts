@@ -27,7 +27,7 @@ import {
 } from "../app/components/coordination-suggestions";
 import { loadAccountContext } from "../app/components/data";
 import { DateSlotFields } from "../app/components/date-slot-fields";
-import { isBusy, statusAfterSubmit } from "../app/components/form";
+import { isBusy, isLocked, statusAfterSubmit } from "../app/components/form";
 import {
   StaffMeetingRow,
   SubmissionSummary,
@@ -1374,4 +1374,14 @@ test("제출 뒤 다른 화면으로 이동하는 동안에는 다시 제출하�
   assert.equal(isBusy(statusAfterSubmit(undefined)), false);
   assert.equal(isBusy("idle"), false);
   assert.equal(isBusy(new Error("실패")), false);
+});
+
+test("이동하지 못한 폼은 처리 중 표시를 끝내되 다시 제출하지 못하게 한다", () => {
+  assert.equal(isBusy("stalled"), false);
+  assert.equal(isLocked("stalled"), true);
+  assert.equal(isLocked("submitting"), true);
+  assert.equal(isLocked(statusAfterSubmit("/meetings/manage/1")), true);
+  assert.equal(isLocked(statusAfterSubmit(undefined)), false);
+  assert.equal(isLocked("idle"), false);
+  assert.equal(isLocked(new Error("실패")), false);
 });
