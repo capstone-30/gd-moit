@@ -13,6 +13,14 @@ import { ConfirmDialog } from "./popup";
 import { RequestError, requestError } from "./orpc";
 
 export const FormChange = createContext(() => {});
+type FormStatus = "idle" | "submitting" | "leaving" | "success" | Error;
+// 이동할 주소를 받으면 새 화면이 열릴 때까지 제출 중으로 둔다. 그 사이에 다시 누르면 같은 항목이 하나 더 만들어진다.
+export function statusAfterSubmit(result: unknown) {
+  return typeof result === "string" ? "leaving" : "success";
+}
+export function isBusy(status: FormStatus) {
+  return status === "submitting" || status === "leaving";
+}
 // 저장하지 않은 입력이 있는 동안 링크·뒤로 이동과 새로고침·창 닫기에서 이탈 확인을 띄운다.
 export function useUnsavedGuard(active: boolean) {
   useEffect(() => {
@@ -59,10 +67,8 @@ export function Form({
   dirty?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
-  const [status, setStatus] = useState<
-    "idle" | "submitting" | "success" | Error
-  >("idle");
-  const busy = status === "submitting",
+  const [status, setStatus] = useState<FormStatus>("idle");
+  const busy = isBusy(status),
     error = status instanceof Error ? status : undefined;
   const [localDirty, setLocalDirty] = useState(false);
   const dirty = controlledDirty ?? localDirty,
@@ -72,6 +78,18 @@ export function Form({
   useEffect(() => {
     if (destination && !dirty) window.location.assign(destination);
   }, [destination, dirty]);
+  // 뒤로 가기로 이동 직전 화면이 그대로 복원되면 다시 제출할 수 있게 한다.
+  useEffect(() => {
+    if (!destination) return;
+    const restore = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      setDestination(undefined);
+      setStatus("idle");
+      onBusy?.(false);
+    };
+    window.addEventListener("pageshow", restore);
+    return () => window.removeEventListener("pageshow", restore);
+  }, [destination, onBusy]);
   useUnsavedGuard(dirtyGuard && dirty);
 
   const [pending, setPending] = useState<FormData>();
@@ -108,11 +126,15 @@ export function Form({
     setPending(undefined);
     setStatus("submitting");
     onBusy?.(true);
+    let leaving = false;
     try {
       const result = await submit(form);
       setDirty(false);
-      setStatus("success");
-      if (typeof result === "string") setDestination(result);
+      setStatus(statusAfterSubmit(result));
+      if (typeof result === "string") {
+        leaving = true;
+        setDestination(result);
+      }
     } catch (cause) {
       const error = requestError(cause);
       setStatus(
@@ -132,7 +154,7 @@ export function Form({
       )
         onConflict?.();
     } finally {
-      onBusy?.(false);
+      if (!leaving) onBusy?.(false);
     }
   }
 
@@ -164,7 +186,11 @@ export function Form({
         </fieldset>
         <Feedback error={error} />
         <p className="feedback success-message" role="status">
-          {status === "success" ? successMessage : busy ? "처리 중입니다." : ""}
+          {status === "success" || status === "leaving"
+            ? successMessage
+            : busy
+              ? "처리 중입니다."
+              : ""}
         </p>
       </form>
       {confirmation && (
